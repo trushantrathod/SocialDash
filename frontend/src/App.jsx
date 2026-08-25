@@ -970,6 +970,16 @@ export default function App() {
   const [history, setHistory] = useState([]);
   const [nlp, setNlp] = useState(null);
   const authWasReady = useRef(false);
+  const sentimentDistribution = nlp?.sentiment?.distribution || {};
+
+  const sentimentLabels = {
+    positive: 'Mostly Positive',
+    neutral: 'Mostly Neutral',
+    negative: 'Mostly Negative'
+  };
+
+  const dominantSentiment = Object.entries(sentimentDistribution)
+    .sort((a, b) => Number(b[1] || 0) - Number(a[1] || 0))[0]?.[0] || 'neutral';
 
   useEffect(() => {
     if (user) {
@@ -1023,25 +1033,78 @@ const fetchApiData = async (id) => {
     return;
   }
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 30000);
+  const MAX_ATTEMPTS = 3;
+  const REQUEST_TIMEOUT = 30000;
+  const RETRY_DELAY = 3000;
+
+  const sleep = (ms) =>
+    new Promise((resolve) => setTimeout(resolve, ms));
+
+  const fetchWithRetry = async (url, label) => {
+    let lastError = null;
+
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      const controller = new AbortController();
+
+      const timeout = setTimeout(() => {
+        controller.abort();
+      }, REQUEST_TIMEOUT);
+
+      try {
+        setLoadingMsg(
+          attempt === 1
+            ? 'Connecting to SocialDash services…'
+            : `Reconnecting to SocialDash services… (${attempt}/${MAX_ATTEMPTS})`
+        );
+
+        const response = await fetch(url, {
+          signal: controller.signal,
+        });
+
+        clearTimeout(timeout);
+
+        if (!response.ok) {
+          throw new Error(
+            `${label} request failed with status ${response.status}`
+          );
+        }
+
+        return response;
+
+      } catch (error) {
+        clearTimeout(timeout);
+        lastError = error;
+
+        console.warn(
+          `${label} attempt ${attempt} failed:`,
+          error
+        );
+
+        if (attempt < MAX_ATTEMPTS) {
+          setLoadingMsg(
+            'The server is waking up. Please stay on this page…'
+          );
+
+          await sleep(RETRY_DELAY);
+        }
+      }
+    }
+
+    throw lastError;
+  };
 
   try {
     setIsLoading(true);
 
-    // 1. Channel statistics
-    setLoadingMsg('Fetching channel statistics…');
+    // -------------------------------------------------------------
+    // 1. CHANNEL STATISTICS
+    // -------------------------------------------------------------
+    setLoadingMsg('Connecting to SocialDash services…');
 
-    const res = await fetch(
+    const res = await fetchWithRetry(
       `${API_URL}/api/youtube/${encodeURIComponent(id)}`,
-      {
-        signal: controller.signal,
-      }
+      'Channel statistics'
     );
-
-    if (!res.ok) {
-      throw new Error(`YouTube API returned ${res.status}`);
-    }
 
     const data = await res.json();
 
@@ -1051,71 +1114,98 @@ const fetchApiData = async (id) => {
 
     setStats(data);
 
-    // 2. Historical data
+    // -------------------------------------------------------------
+    // 2. HISTORICAL DATA
+    // -------------------------------------------------------------
     setLoadingMsg('Fetching historical trajectory…');
 
     try {
-      const histRes = await fetch(
+      const histRes = await fetchWithRetry(
         `${API_URL}/api/history/${encodeURIComponent(id)}`,
-        {
-          signal: controller.signal,
-        }
+        'Historical data'
       );
 
-      if (histRes.ok) {
-        const histData = await histRes.json();
-        setHistory(Array.isArray(histData) ? histData : []);
-      } else {
-        setHistory([]);
-      }
+      const histData = await histRes.json();
+
+      setHistory(
+        Array.isArray(histData)
+          ? histData
+          : []
+      );
+
     } catch (error) {
-      console.warn('History fetch failed:', error);
+      console.warn(
+        'History fetch failed:',
+        error
+      );
+
+      // Historical data is optional.
       setHistory([]);
     }
 
-    // 3. Audience intelligence
+    // -------------------------------------------------------------
+    // 3. AUDIENCE INTELLIGENCE
+    // -------------------------------------------------------------
     if (data?.uploads_id) {
-      setLoadingMsg('Running audience intelligence…');
+      setLoadingMsg(
+        'Running audience intelligence…'
+      );
 
       try {
-        const nlpRes = await fetch(
+        const nlpRes = await fetchWithRetry(
           `${API_URL}/api/nlp/${encodeURIComponent(data.uploads_id)}`,
-          {
-            signal: controller.signal,
-          }
+          'Audience intelligence'
         );
 
-        if (nlpRes.ok) {
-          const nlpData = await nlpRes.json();
-          setNlp(nlpData?.error ? null : nlpData);
-        } else {
-          setNlp(null);
-        }
+        const nlpData = await nlpRes.json();
+
+        setNlp(
+          nlpData?.error
+            ? null
+            : nlpData
+        );
+
       } catch (error) {
-        console.warn('NLP fetch failed:', error);
+        console.warn(
+          'NLP fetch failed:',
+          error
+        );
+
+        // NLP is optional too.
         setNlp(null);
       }
+
     } else {
       setNlp(null);
     }
 
-  } catch (error) {
-    console.error('API sync error:', error);
+    // -------------------------------------------------------------
+    // SUCCESS
+    // -------------------------------------------------------------
+    setLoadingMsg('');
+    setIsLoading(false);
 
-    if (error.name === 'AbortError') {
+  } catch (error) {
+    console.error(
+      'Final SocialDash API sync error:',
+      error
+    );
+
+    if (error?.name === 'AbortError') {
       toast.error(
-        'The backend took too long to respond. Please try again.'
+        'SocialDash services are taking longer than expected. Please try again in a moment.'
       );
     } else {
       toast.error(
-        error?.message || 'API sync failed. Check your backend connection.'
+        'We could not load your SocialDash workspace right now. Please try again.'
       );
     }
-  } finally {
-    clearTimeout(timeout);
+
+    setLoadingMsg('');
     setIsLoading(false);
   }
 };
+
   const selectWorkspace = async (platform) => {
     if (platform !== 'youtube') {
       toast('Meta integrations is Coming Soon.', { icon: '🔒' });
@@ -1515,10 +1605,12 @@ const fetchApiData = async (id) => {
                   <>
                     <div className="sentiment-chart-wrap">
                       <Doughnut data={sentimentChart} options={{ ...CHART_DEFAULTS, cutout: '72%' }} />
-                      <div className="sentiment-center">
-                        <strong>{Math.round((nlp.sentiment?.score || 0) * 100)}</strong>
-                        <span>INDEX</span>
-                      </div>
+                    <div className="sentiment-center">
+                      <strong>
+                        {sentimentLabels[dominantSentiment]}
+                      </strong>
+                      <span>Audience tone</span>
+                    </div>
                     </div>
                     <div className="sentiment-list">
                       {[
