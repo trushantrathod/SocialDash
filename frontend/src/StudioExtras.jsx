@@ -23,6 +23,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 
+const API_URL = import.meta.env.VITE_API_URL?.trim();
 const motionOff = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const num = (n) => (n == null ? '—' : Number(n).toLocaleString('en-US'));
 const compact = (n) =>
@@ -66,6 +67,186 @@ function Count({ value, format = num }) {
       {format(value)}
     </span>
   );
+}
+
+function Odometer({ value }) {
+  if (value == null) return <span>—</span>;
+  const formatted = num(value);
+  if (motionOff()) return <span>{formatted}</span>;
+  const chars = formatted.split('');
+  return (
+    <span className="sd-odo" aria-label={formatted}>
+      {chars.map((ch, idx) =>
+        /\d/.test(ch) ? (
+          <span className="sd-odo-col" key={chars.length - idx} aria-hidden="true">
+            <span
+              className="sd-odo-strip"
+              style={{ transform: `translateY(-${Number(ch) * 10}%)` }}
+            >
+              {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => (
+                <span className="sd-odo-digit" key={d}>
+                  {d}
+                </span>
+              ))}
+            </span>
+          </span>
+        ) : (
+          <span className="sd-odo-sep" key={'sep-' + (chars.length - idx)} aria-hidden="true">
+            {ch}
+          </span>
+        ),
+      )}
+    </span>
+  );
+}
+
+function toValidCount(val) {
+  const n = Number(val);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+}
+
+async function fetchLiveProvider(provider, channelId, signal) {
+  const id = encodeURIComponent(channelId);
+  if (provider === 'socialcounts') {
+    const res = await fetch(`https://api.socialcounts.org/youtube-live-subscriber-count/${id}`, {
+      signal,
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const count = toValidCount(data?.est_sub ?? data?.API_sub);
+    if (!count) throw new Error('empty');
+    return { count, estimated: Boolean(toValidCount(data?.est_sub)), source: 'socialcounts' };
+  }
+  if (provider === 'mixerno') {
+    const res = await fetch(`https://mixerno.space/api/youtube-channel-counter/user/${id}`, {
+      signal,
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const counts = Array.isArray(data?.counts) ? data.counts : [];
+    const subItem = counts.find((c) => c?.value === 'subscribers') || counts[0];
+    const count = toValidCount(subItem?.count);
+    if (!count) throw new Error('empty');
+    return { count, estimated: true, source: 'mixerno' };
+  }
+  if (provider === 'backend' && API_URL) {
+    const res = await fetch(`${API_URL.replace(/\/$/, '')}/api/live/${id}`, { signal });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const count = toValidCount(data?.subscribers);
+    if (!count) throw new Error('empty');
+    return { count, estimated: Boolean(data?.estimated), source: data?.source || 'backend' };
+  }
+  throw new Error('unavailable');
+}
+
+function useLiveSubscribers(channelId, fallbackCount, disabled) {
+  const [live, setLive] = useState({
+    count: fallbackCount,
+    estimated: false,
+    delta: 0,
+    sessionGain: 0,
+    updatedAt: null,
+  });
+  const prevRef = useRef(null);
+  const startRef = useRef(null);
+  const preferredRef = useRef('socialcounts');
+
+  useEffect(() => {
+    prevRef.current = null;
+    startRef.current = null;
+    setLive({
+      count: fallbackCount,
+      estimated: false,
+      delta: 0,
+      sessionGain: 0,
+      updatedAt: null,
+    });
+  }, [channelId]);
+
+  useEffect(() => {
+    if (!channelId || disabled) return;
+    let active = true;
+    let timer;
+    let controller;
+
+    async function poll() {
+      if (!active || document.hidden) return;
+      controller = new AbortController();
+      const order = [
+        preferredRef.current,
+        ...['socialcounts', 'mixerno', 'backend'].filter((p) => p !== preferredRef.current),
+      ];
+
+      let result = null;
+      for (const provider of order) {
+        if (!active) return;
+        try {
+          const timeout = AbortSignal.timeout(5000);
+          result = await fetchLiveProvider(
+            provider,
+            channelId,
+            AbortSignal.any([controller.signal, timeout]),
+          );
+          preferredRef.current = provider;
+          break;
+        } catch {
+          // Try next provider
+        }
+      }
+
+      if (!active) return;
+
+      if (result?.count != null) {
+        const next = result.count;
+        if (prevRef.current == null) {
+          prevRef.current = next;
+          startRef.current = next;
+          setLive({
+            count: next,
+            estimated: result.estimated,
+            delta: 0,
+            sessionGain: 0,
+            updatedAt: new Date().toISOString(),
+          });
+        } else {
+          const diff = next - prevRef.current;
+          prevRef.current = next;
+          setLive({
+            count: next,
+            estimated: result.estimated,
+            delta: diff,
+            sessionGain: next - startRef.current,
+            updatedAt: new Date().toISOString(),
+          });
+        }
+      }
+
+      if (active) timer = setTimeout(poll, 2500);
+    }
+
+    poll();
+
+    function onVisibility() {
+      if (!document.hidden && active) {
+        clearTimeout(timer);
+        poll();
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      controller?.abort();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [channelId, disabled]);
+
+  return {
+    ...live,
+    count: live.count ?? fallbackCount,
+  };
 }
 
 function nextGoal(n) {
@@ -437,23 +618,32 @@ function Trend({ history }) {
   );
 }
 
-function Overview({ stats, history, goal, open }) {
+function Overview({ stats, history, goal, open, liveSubs, isEstimated }) {
+  const subsValue = stats.subscribers == null ? null : (liveSubs ?? stats.subscribers);
   const metrics = [
-    [Users, 'Subscribers', stats.subscribers, 'Public count', '#b8a3ff'],
-    [Eye, 'Channel views', stats.views, 'All uploads', '#7fcaff'],
-    [Video, 'Videos', stats.videos, 'Published uploads', '#ffacd8'],
+    [
+      Users,
+      'Subscribers',
+      subsValue,
+      isEstimated ? 'Live estimate' : 'Public count',
+      '#b8a3ff',
+      true,
+    ],
+    [Eye, 'Channel views', stats.views, 'All uploads', '#7fcaff', false],
+    [Video, 'Videos', stats.videos, 'Published uploads', '#ffacd8', false],
     [
       TrendingUp,
       'Views per video',
       stats.videos ? Math.round(stats.views / stats.videos) : null,
       'Channel average',
       '#64e8c7',
+      false,
     ],
   ];
   return (
     <>
       <div className="sd-metrics">
-        {metrics.map(([I, label, value, note, tint], i) => (
+        {metrics.map(([I, label, value, note, tint, useOdo], i) => (
           <section
             className="sd-card sd-stat"
             key={label}
@@ -464,13 +654,17 @@ function Overview({ stats, history, goal, open }) {
               <I size={19} />
             </div>
             <strong title={num(value)}>
-              <Count value={value} format={value >= 1e8 ? compact : num} />
+              {useOdo && isEstimated && value != null ? (
+                <Odometer value={value} />
+              ) : (
+                <Count value={value} format={value >= 1e8 ? compact : num} />
+              )}
             </strong>
             <small>{value == null ? 'Unavailable' : note}</small>
           </section>
         ))}
       </div>
-      <Goal count={stats.subscribers} {...goal} />
+      <Goal count={subsValue} {...goal} />
       <Trend history={history} />
       {stats.true_reach != null && (
         <details className="sd-table">
@@ -493,6 +687,7 @@ function Overview({ stats, history, goal, open }) {
     </>
   );
 }
+
 const link = (id) => 'https://www.youtube.com/watch?v=' + encodeURIComponent(id);
 function VideoImage({ video, large = false }) {
   return (
@@ -879,27 +1074,52 @@ export default function CreatorStudio({
   analysisError,
   retry,
 }) {
-  const goal = useGoal('socialdash.goal.' + scope, stats?.subscribers);
+  const channelId = scope.split(':')[1] || '';
+  const hidden = Boolean(stats && stats.subscribers == null);
+  const live = useLiveSubscribers(channelId, stats?.subscribers, paused || hidden);
+  const displaySubs = hidden ? null : live.count;
+
+  const goal = useGoal('socialdash.goal.' + scope, displaySubs);
   const [cpm, setCpm] = useState(20);
+
   return (
     <>
       <div className="sd-status">
         <div className="sd-counter">
-          <i className={paused || problem ? 'idle' : ''} />
-          <b key={stats?.subscribers} title="YouTube rounds public subscriber counts">
-            {stats?.subscribers == null && stats ? 'Hidden' : num(stats?.subscribers)}
+          <i className={paused || problem ? 'idle' : 'live'} />
+          <b title={live.estimated ? 'Live estimated subscriber count' : 'Public YouTube count'}>
+            {hidden ? 'Hidden' : <Odometer value={displaySubs} />}
           </b>
           <span>subscribers</span>
+          {live.estimated && <em className="sd-est-tag">Live</em>}
+          {live.delta !== 0 && (
+            <span
+              key={displaySubs + ':' + live.updatedAt}
+              className={'sd-delta ' + (live.delta > 0 ? 'up' : 'down')}
+            >
+              {signed(live.delta)}
+            </span>
+          )}
         </div>
         <small>
-          {paused ? 'Auto-refresh paused' : problem ? 'Sync interrupted' : 'Every 60s'}{' '}
-          {stats?.checked_at ? '· ' + clock(stats.checked_at) : ''}
+          {paused
+            ? 'Live monitor paused'
+            : problem
+              ? 'Sync interrupted'
+              : live.estimated
+                ? `Official API: ${num(stats?.subscribers)} · Live 2.5s`
+                : 'Every 60s'}{' '}
+          {live.updatedAt
+            ? '· ' + clock(live.updatedAt)
+            : stats?.checked_at
+              ? '· ' + clock(stats.checked_at)
+              : ''}
         </small>
         <button
           className="sd-pause"
           onClick={() => setPaused(!paused)}
-          aria-label={paused ? 'Resume auto-refresh' : 'Pause auto-refresh'}
-          title={paused ? 'Resume auto-refresh' : 'Pause auto-refresh'}
+          aria-label={paused ? 'Resume live monitor' : 'Pause live monitor'}
+          title={paused ? 'Resume live monitor' : 'Pause live monitor'}
         >
           {paused ? <Play size={14} /> : <Pause size={14} />}
         </button>
@@ -923,7 +1143,14 @@ export default function CreatorStudio({
             </div>
           )}
           {stats && tab === 'dashboard' && (
-            <Overview stats={stats} history={history} goal={goal} open={open} />
+            <Overview
+              stats={stats}
+              history={history}
+              goal={goal}
+              open={open}
+              liveSubs={displaySubs}
+              isEstimated={live.estimated}
+            />
           )}
           {stats &&
             tab === 'nlp' &&
@@ -945,8 +1172,9 @@ export default function CreatorStudio({
           {stats && tab === 'revenue' && <Pricing stats={stats} cpm={cpm} setCpm={setCpm} />}
           {stats && tab === 'dashboard' && (
             <p className="sd-foot">
-              YouTube rounds public counts down to three significant figures. Snapshots show changes
-              observed while your studio is open. Goals are saved on this device.
+              YouTube rounds official public counts to three significant figures. Live ticks use
+              real-time third-party estimates anchored to YouTube’s public count. Goals are saved on
+              this device.
             </p>
           )}
         </div>

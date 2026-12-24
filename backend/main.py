@@ -4,14 +4,14 @@ import json
 import logging
 import os
 import re
-from collections import Counter
+from collections import Counter, OrderedDict
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
-from time import monotonic
 from threading import Lock
-from collections import OrderedDict
+from time import monotonic
+from urllib.request import Request, urlopen
 
 import uvicorn
 from dotenv import load_dotenv
@@ -25,7 +25,7 @@ load_dotenv(BASE_DIR.parent / ".env")
 
 KEY = os.getenv("YOUTUBE_API_KEY", "").strip()
 log = logging.getLogger("uvicorn.error")
-app = FastAPI(title="SocialDash", version="2.1")
+app = FastAPI(title="SocialDash", version="2.2")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()],
@@ -98,6 +98,26 @@ def youtube():
 def validate_channel(channel_id):
     if not re.fullmatch(r"UC[A-Za-z0-9_-]{22}", channel_id):
         raise HTTPException(400, "Expected a 24-character YouTube channel ID starting with UC.")
+
+
+def _valid_count(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0
+
+
+def _fetch_json(url: str, timeout: int = 5):
+    req = Request(
+        url,
+        headers={
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            ),
+            "Accept": "application/json",
+            "Accept-Language": "en-US,en;q=0.9",
+        },
+    )
+    with urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
 
 
 def history_collection(db, channel_id):
@@ -185,6 +205,70 @@ def channel_stats(channel_id, cache_window):
         # Same estimate formulas used in the SocialDash UI.
         "sponsorship_value": round(views / count / 1000 * 20) if count else 0,
         "true_reach": None if hidden else subs + int(subs * 0.35),
+    }
+
+
+@app.get("/api/live/{channel_id}")
+def get_live_count(channel_id: str):
+    validate_channel(channel_id)
+    return live_stats(channel_id, int(monotonic() // 3))
+
+
+@lru_cache(maxsize=128)
+def live_stats(channel_id, cache_window):
+    now = datetime.now(timezone.utc).isoformat()
+
+    # 1) Primary: SocialCounts live subscriber estimator
+    try:
+        data = _fetch_json(
+            f"https://api.socialcounts.org/youtube-live-subscriber-count/{channel_id}"
+        )
+        est = data.get("est_sub")
+        api_sub = data.get("API_sub")
+        if _valid_count(est):
+            return {
+                "subscribers": int(est),
+                "api_subscribers": int(api_sub) if _valid_count(api_sub) else None,
+                "estimated": True,
+                "source": "socialcounts",
+                "checked_at": now,
+            }
+    except Exception as exc:
+        log.warning("SocialCounts live fetch failed (%s).", type(exc).__name__)
+
+    # 2) Fallback: Mixerno live estimator
+    try:
+        data = _fetch_json(
+            f"https://mixerno.space/api/youtube-channel-counter/user/{channel_id}"
+        )
+        counts = data.get("counts") or []
+        est_item = next(
+            (c for c in counts if isinstance(c, dict) and c.get("value") == "subscribers"),
+            counts[0] if counts and isinstance(counts[0], dict) else None,
+        )
+        est = est_item.get("count") if est_item else None
+        api_sub = (
+            counts[1].get("count")
+            if len(counts) > 1 and isinstance(counts[1], dict)
+            else None
+        )
+        if _valid_count(est):
+            return {
+                "subscribers": int(est),
+                "api_subscribers": int(api_sub) if _valid_count(api_sub) else None,
+                "estimated": True,
+                "source": "mixerno",
+                "checked_at": now,
+            }
+    except Exception as exc:
+        log.warning("Mixerno live fetch failed (%s).", type(exc).__name__)
+
+    return {
+        "subscribers": None,
+        "api_subscribers": None,
+        "estimated": False,
+        "source": "unavailable",
+        "checked_at": now,
     }
 
 

@@ -3589,3 +3589,88 @@ body :focus-visible {
     gap: 6px;
   }
 }
+
+/* ==========================================================================
+   LIVE ROLLING ODOMETER COUNTER (BELOW CHANNEL NAME + KPI CARD)
+   ========================================================================== */
+
+.sd-status .sd-counter {
+  flex-wrap: wrap;
+}
+
+.sd-status .sd-counter b {
+  font-size: clamp(19px, 1.55vw, 23px);
+  letter-spacing: -0.02em;
+  animation: none;
+}
+
+.sd-odo {
+  display: inline-flex;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.sd-odo-col {
+  display: inline-block;
+  height: 1.15em;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+
+.sd-odo-strip {
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.55s var(--sd-ease);
+  will-change: transform;
+}
+
+.sd-odo-digit {
+  display: block;
+  height: 1.15em;
+  line-height: 1.15em;
+  text-align: center;
+}
+
+.sd-odo-sep {
+  display: inline-block;
+  line-height: 1.15em;
+}
+
+.sd-counter > i.live {
+  background: var(--sd-mint);
+  box-shadow: 0 0 0 4px rgba(97, 224, 189, 0.16);
+  animation: sd-blink 1.6s ease-in-out infinite;
+}
+
+.sd-est-tag {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: #6ef0c8;
+  background: rgba(97, 224, 189, 0.12);
+  border: 1px solid rgba(97, 224, 189, 0.32);
+}
+
+.sd-delta {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 7px;
+  border-radius: 999px;
+  animation: sd-in 0.28s var(--sd-ease);
+}
+
+.sd-delta.up {
+  color: var(--sd-mint);
+  background: rgba(97, 224, 189, 0.14);
+}
+
+.sd-delta.down {
+  color: #ff9bb4;
+  background: rgba(255, 155, 180, 0.16);
+}
