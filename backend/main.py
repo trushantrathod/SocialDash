@@ -1,227 +1,353 @@
+"""SocialDash API. Run with python main.py or uvicorn main:app."""
+
+import json
+import logging
 import os
-from dotenv import load_dotenv, find_dotenv
+import re
+from collections import Counter
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from functools import lru_cache
+from pathlib import Path
+from time import monotonic
+from threading import Lock
+from collections import OrderedDict
+
+import uvicorn
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from googleapiclient.discovery import build
-import firebase_admin
-from firebase_admin import credentials, firestore
-from datetime import datetime, timezone, timedelta
-import pandas as pd
-import numpy as np
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.cluster import DBSCAN
-from textblob import TextBlob
-import re
-import uvicorn
-import math
 
-# Automatically look for the .env file in parent directories
-load_dotenv(find_dotenv())
+BASE_DIR = Path(__file__).resolve().parent
+# Host environment takes precedence over the backend and project .env files.
+load_dotenv(BASE_DIR / ".env")
+load_dotenv(BASE_DIR.parent / ".env")
 
-app = FastAPI()
-
+KEY = os.getenv("YOUTUBE_API_KEY", "").strip()
+log = logging.getLogger("uvicorn.error")
+app = FastAPI(title="SocialDash", version="2.1")
 app.add_middleware(
-    CORSMiddleware, 
-    allow_origins=["*"], 
-    allow_methods=["*"], 
-    allow_headers=["*"]
+    CORSMiddleware,
+    allow_origins=[o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()],
+    allow_methods=["GET"],
+    allow_headers=["*"],
 )
 
-# Fetch the API key from the environment variables
-YOUTUBE_API_KEY = os.getenv("YOUTUBE_API_KEY")
 
-if not YOUTUBE_API_KEY:
-    raise ValueError("YOUTUBE_API_KEY is not set in the .env file")
+@lru_cache(maxsize=1)
+def database():
+    """History is optional. Do not prevent access to YouTube if it fails."""
+    try:
+        import firebase_admin
+        from firebase_admin import credentials, firestore
 
-IST = timezone(timedelta(hours=5, minutes=30))
+        try:
+            firebase_admin.get_app()
+        except ValueError:
+            raw = os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON", "").strip()
+            local = BASE_DIR / "serviceAccountKey.json"
+            if raw:
+                info = json.loads(raw)
+                if "private_key" in info:
+                    info["private_key"] = info["private_key"].replace("\\n", "\n")
+                credential = credentials.Certificate(info)
+            elif local.is_file():
+                credential = credentials.Certificate(str(local))
+            elif os.getenv("GOOGLE_APPLICATION_CREDENTIALS"):
+                credential = credentials.ApplicationDefault()
+            else:
+                log.warning("Firestore credentials absent. History is disabled.")
+                return None
+            firebase_admin.initialize_app(credential)
+        return firestore.client()
+    except Exception as exc:
+        log.warning("Firestore initialization failed (%s). Check credentials.", type(exc).__name__)
+        return None
 
-# --- FIREBASE ADMIN INITIALIZATION ---
-try:
-    import json
 
-    firebase_json = os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON")
+@contextmanager
+def youtube():
+    """Use a separate HTTP client for each worker. Never log API keys or URLs."""
+    if not KEY:
+        raise HTTPException(503, "Set YOUTUBE_API_KEY on the server and restart it.")
+    try:
+        import httplib2
+        from googleapiclient.discovery import build
+        from googleapiclient.errors import HttpError
+    except ImportError:
+        raise HTTPException(503, "Install google-api-python-client on the server.") from None
 
-    if firebase_json:
-        firebase_credentials = json.loads(firebase_json)
-        cred = credentials.Certificate(firebase_credentials)
-    else:
-        # Local development only.
-        # This file MUST remain in .gitignore.
-        local_key = os.path.join(
-            os.path.dirname(__file__),
-            "serviceAccountKey.json"
-        )
+    try:
+        with build(
+            "youtube", "v3", developerKey=KEY, http=httplib2.Http(timeout=9),
+            cache_discovery=False, static_discovery=True,
+        ) as client:
+            yield client
+    except HttpError as exc:
+        code = int(exc.resp.status)
+        log.warning("YouTube API returned HTTP %s. Check key, quota and resource access.", code)
+        if code == 403:
+            raise HTTPException(502, "YouTube denied access. Check API key restrictions and quota.") from None
+        if code == 404:
+            raise HTTPException(404, "YouTube resource not found.") from None
+        raise HTTPException(502, "YouTube could not complete this request.") from None
+    except (OSError, httplib2.HttpLib2Error):
+        raise HTTPException(504, "Could not reach YouTube. Retry shortly.") from None
 
-        if not os.path.exists(local_key):
-            raise FileNotFoundError(
-                "Firebase credentials not configured. "
-                "Set FIREBASE_SERVICE_ACCOUNT_JSON."
+
+def validate_channel(channel_id):
+    if not re.fullmatch(r"UC[A-Za-z0-9_-]{22}", channel_id):
+        raise HTTPException(400, "Expected a 24-character YouTube channel ID starting with UC.")
+
+
+def history_collection(db, channel_id):
+    return db.collection("youtube_stats").document(channel_id).collection("history")
+
+
+def snapshots(collection, limit):
+    query = collection.order_by("timestamp", direction="DESCENDING").limit(limit)
+    return [doc.to_dict() for doc in query.stream(retry=None, timeout=4)]
+
+
+# Avoid repeated Firestore reads when an unchanged public count is polled.
+_last_saved = OrderedDict()
+_snapshot_lock = Lock()
+
+
+def save_snapshot(channel_id, subscribers):
+    with _snapshot_lock:
+        last = _last_saved.get(channel_id)
+        if last and last[0] == subscribers and monotonic() - last[1] < 600:
+            return
+    db = database()
+    if db is None:
+        return
+    try:
+        collection = history_collection(db, channel_id)
+        previous = snapshots(collection, 1)
+        if not previous or previous[0].get("subscribers") != subscribers:
+            collection.add(
+                {"subscribers": subscribers, "timestamp": datetime.now(timezone.utc)},
+                retry=None, timeout=4,
             )
+        with _snapshot_lock:
+            _last_saved[channel_id] = (subscribers, monotonic())
+            _last_saved.move_to_end(channel_id)
+            if len(_last_saved) > 256:
+                _last_saved.popitem(last=False)
+    except Exception as exc:
+        log.warning("Could not save history (%s). Returning channel data.", type(exc).__name__)
 
-        cred = credentials.Certificate(local_key)
-
-    if not firebase_admin._apps:
-        firebase_admin.initialize_app(cred)
-
-    db = firestore.client()
-
-except Exception as e:
-    print(f"Error initializing Firebase Admin: {e}")
-    db = None
-
-youtube = build('youtube', 'v3', developerKey=YOUTUBE_API_KEY)
-
-# --- ML HELPER FUNCTIONS ---
-def clean_text(text):
-    text = re.sub(r'http\S+', '', text)
-    text = re.sub(r'[^a-zA-Z\s]', '', text)
-    return text.lower().strip()
-
-def analyze_sentiment(comments):
-    if not comments:
-        return {"distribution": {"positive": 0, "neutral": 100, "negative": 0}, "score": 0.0}
-    
-    sentiments = {"positive": 0, "neutral": 0, "negative": 0}
-    total_score = 0
-    
-    for c in comments:
-        analysis = TextBlob(c['text'])
-        score = analysis.sentiment.polarity
-        total_score += score
-        
-        if score > 0.1: sentiments["positive"] += 1
-        elif score < -0.1: sentiments["negative"] += 1
-        else: sentiments["neutral"] += 1
-            
-    total = len(comments)
-    return {
-        "distribution": {
-            "positive": round((sentiments["positive"]/total)*100),
-            "neutral": round((sentiments["neutral"]/total)*100),
-            "negative": round((sentiments["negative"]/total)*100)
-        },
-        "score": round(total_score / total, 2) if total > 0 else 0
-    }
-
-def perform_dbscan_clustering(comments):
-    texts = [clean_text(c['text']) for c in comments if len(c['text']) > 5]
-    if len(texts) < 5: return [], []
-
-    vectorizer = TfidfVectorizer(stop_words='english', max_features=100)
-    X = vectorizer.fit_transform(texts)
-    
-    dbscan = DBSCAN(eps=0.5, min_samples=2)
-    labels = dbscan.fit_predict(X)
-    
-    df = pd.DataFrame({'text': texts, 'cluster': labels})
-    clusters_info = []
-    feature_names = vectorizer.get_feature_names_out()
-    all_top_keywords = set()
-    
-    for cluster_id in set(labels):
-        if cluster_id == -1: continue 
-        
-        cluster_texts = df[df['cluster'] == cluster_id]['text'].tolist()
-        cluster_X = vectorizer.transform(cluster_texts)
-        scores = np.asarray(cluster_X.mean(axis=0)).flatten()
-        top_indices = scores.argsort()[::-1][:4]
-        top_keywords = [feature_names[i] for i in top_indices]
-        all_top_keywords.update(top_keywords)
-        
-        clusters_info.append({
-            "cluster_id": int(cluster_id),
-            "size": len(cluster_texts),
-            "keywords": top_keywords,
-            "sample": cluster_texts[0] if cluster_texts else ""
-        })
-        
-    return sorted(clusters_info, key=lambda x: x['size'], reverse=True), list(all_top_keywords)[:15]
-
-# --- API ENDPOINTS ---
-@app.get("/api/youtube/{channel_id}")
-async def get_core_stats(channel_id: str):
-    if not db:
-        return {"error": "Database not initialized. Check serviceAccountKey.json."}
-        
-    try:
-        req = youtube.channels().list(part="statistics,snippet,contentDetails", id=channel_id)
-        res = req.execute()
-        if not res.get('items'): return {"error": "Channel not found"}
-        
-        item = res['items'][0]
-        stats = item['statistics']
-        subs = int(stats['subscriberCount'])
-        views = int(stats['viewCount'])
-        videos = int(stats['videoCount'])
-        country = item['snippet'].get('country', 'Unknown')
-        uploads_playlist = item['contentDetails']['relatedPlaylists']['uploads']
-
-        history_ref = db.collection('youtube_stats').document(channel_id).collection('history')
-        docs = list(history_ref.order_by('timestamp', direction=firestore.Query.DESCENDING).limit(1).stream())
-        if not docs or docs[0].to_dict().get("subscribers") != subs:
-            history_ref.add({"subscribers": subs, "timestamp": datetime.now(IST)})
-            
-        avg_views = views / max(videos, 1)
-        sponsorship_value = (avg_views / 1000) * 20
-        true_reach = subs + int(subs * 0.35) 
-        
-        return {
-            "title": item['snippet']['title'],
-            "subscribers": subs,
-            "views": views,
-            "videos": videos,
-            "country": country,
-            "uploads_id": uploads_playlist,
-            "sponsorship_value": round(sponsorship_value),
-            "true_reach": true_reach
-        }
-    except Exception as e:
-        return {"error": str(e)}
-
-@app.get("/api/history/{channel_id}")
-async def get_history(channel_id: str):
-    if not db: return []
-    try:
-        history_ref = db.collection('youtube_stats').document(channel_id).collection('history')
-        docs = history_ref.order_by('timestamp', direction=firestore.Query.DESCENDING).limit(15).stream()
-        return [{"subscribers": d.to_dict()["subscribers"], "timestamp": d.to_dict()["timestamp"].isoformat()} for d in docs][::-1]
-    except Exception:
-        return []
 
 @app.get("/health")
 def health_check():
+    return {"status": "ok", "youtube_key_configured": bool(KEY), "firebase": database() is not None}
+
+
+@app.get("/api/youtube/{channel_id}")
+def get_core_stats(channel_id: str):
+    validate_channel(channel_id)
+    return channel_stats(channel_id, int(monotonic() // 15))
+
+
+@lru_cache(maxsize=128)
+def channel_stats(channel_id, cache_window):
+    with youtube() as yt:
+        items = yt.channels().list(
+            part="statistics,snippet,contentDetails", id=channel_id
+        ).execute().get("items", [])
+
+    if not items:
+        # App.jsx recognizes this exact JSON error.
+        return {"error": "Channel not found"}
+
+    item = items[0]
+    stats = item.get("statistics", {})
+    snippet = item.get("snippet", {})
+    subs = int(stats.get("subscriberCount") or 0)
+    views = int(stats.get("viewCount") or 0)
+    count = int(stats.get("videoCount") or 0)
+    uploads = item.get("contentDetails", {}).get("relatedPlaylists", {}).get("uploads")
+
+    hidden = bool(stats.get("hiddenSubscriberCount")) or stats.get("subscriberCount") is None
+    if not hidden:
+        save_snapshot(channel_id, subs)
+
     return {
-        "status": "ok",
-        "firebase": db is not None
+        "title": snippet.get("title", "YouTube channel"),
+        "subscribers": None if hidden else subs,
+        "checked_at": datetime.now(timezone.utc).isoformat(),
+        "avatar": snippet.get("thumbnails", {}).get("default", {}).get("url"),
+        "views": views,
+        "videos": count,
+        "country": snippet.get("country", "Unknown"),
+        "uploads_id": uploads,
+        # Same estimate formulas used in the SocialDash UI.
+        "sponsorship_value": round(views / count / 1000 * 20) if count else 0,
+        "true_reach": None if hidden else subs + int(subs * 0.35),
     }
 
-@app.get("/api/nlp/{uploads_id}")
-async def run_nlp_pipeline(uploads_id: str):
+
+@app.get("/api/history/{channel_id}")
+def get_history(channel_id: str):
+    validate_channel(channel_id)
+    db = database()
+    if db is None:
+        return []
     try:
-        vid_req = youtube.playlistItems().list(part="contentDetails", playlistId=uploads_id, maxResults=1)
-        vid_res = vid_req.execute()
-        if not vid_res.get('items'): return {"error": "No videos found"}
-        video_id = vid_res['items'][0]['contentDetails']['videoId']
-        
-        comment_req = youtube.commentThreads().list(part="snippet", videoId=video_id, maxResults=100, order="relevance")
-        comment_res = comment_req.execute()
-        
-        raw_comments = []
-        for item in comment_res.get('items', []):
-            snippet = item['snippet']['topLevelComment']['snippet']
-            raw_comments.append({"text": snippet['textDisplay']})
-            
-        sentiment_data = analyze_sentiment(raw_comments)
-        cluster_data, top_keywords = perform_dbscan_clustering(raw_comments)
-        
-        return {
-            "total_analyzed": len(raw_comments),
-            "sentiment": sentiment_data,
-            "clusters": cluster_data,
-            "topKeywords": top_keywords
+        rows = snapshots(history_collection(db, channel_id), 15)
+        return [
+            {"subscribers": int(row["subscribers"]), "timestamp": row["timestamp"].isoformat()}
+            for row in reversed(rows)
+            if row.get("subscribers") is not None and hasattr(row.get("timestamp"), "isoformat")
+        ]
+    except Exception as exc:
+        log.warning("History read failed (%s).", type(exc).__name__)
+        return []
+
+
+def analyze_sentiment(comments):
+    if not comments:
+        return None
+    try:
+        from textblob import TextBlob
+
+        scores = [TextBlob(c["text"]).sentiment.polarity for c in comments]
+        counts = {"positive": 0, "neutral": 0, "negative": 0}
+        for comment, score in zip(comments, scores):
+            label = "positive" if score > 0.1 else "negative" if score < -0.1 else "neutral"
+            counts[label] += 1
+            comment["tone"] = label
+        percentages = {k: round(n * 100 / len(scores)) for k, n in counts.items()}
+        percentages[max(counts, key=counts.get)] += 100 - sum(percentages.values())
+        return {"distribution": percentages, "counts": counts, "score": round(sum(scores) / len(scores), 2)}
+    except Exception as exc:
+        log.warning("TextBlob unavailable (%s). Retaining video results.", type(exc).__name__)
+        return None
+
+
+def top_words(comments):
+    ignored = set("video videos really about there would could should please watch youtube channel https".split())
+    words = Counter()
+    for text in comments:
+        text = re.sub(r"https?://\S+", " ", text.lower())
+        words.update(w for w in re.findall(r"[a-z]{5,}", text) if w not in ignored)
+    return [word for word, _ in words.most_common(10)]
+
+
+def video_card(item):
+    info = item["snippet"]
+    stats = item.get("statistics", {})
+    thumbs = info.get("thumbnails", {})
+    image = next(
+        (thumbs[k]["url"] for k in ("medium", "high", "standard", "default", "maxres")
+         if thumbs.get(k, {}).get("url")),
+        "https://i.ytimg.com/vi/" + item["id"] + "/hqdefault.jpg",
+    )
+    return {
+        "id": item["id"], "title": info.get("title", "Untitled video"),
+        "date": info.get("publishedAt"), "image": image,
+        "views": int(stats.get("viewCount") or 0),
+        "likes": int(stats["likeCount"]) if stats.get("likeCount") is not None else None,
+        "comments": int(stats["commentCount"]) if stats.get("commentCount") is not None else None,
+    }
+
+
+def optional_items(request, label):
+    from googleapiclient.errors import HttpError
+    from httplib2 import HttpLib2Error
+
+    try:
+        return request.execute().get("items", [])
+    except (HttpError, HttpLib2Error, OSError) as exc:
+        log.warning("%s unavailable (%s). Continuing with available data.", label, type(exc).__name__)
+        return None
+
+
+@lru_cache(maxsize=128)
+def audience(uploads_id, cache_window):
+    # Only return the top public examples. Keep the response in bounded, in-memory cache.
+    result = {"latest": None, "top": [], "total_analyzed": 0, "sentiment": None, "topKeywords": []}
+    result.update(
+        commentsStatus="no_upload", checked_at=datetime.now(timezone.utc).isoformat(),
+        topComments={key: [] for key in ("all", "positive", "neutral", "negative")},
+    )
+    with youtube() as yt:
+        page = yt.playlistItems().list(
+            part="snippet,contentDetails", playlistId=uploads_id, maxResults=10
+        ).execute()
+        items = page.get("items", [])
+        if not items:
+            return result
+
+        channel = items[0].get("snippet", {}).get("channelId")
+        recent = [i["contentDetails"]["videoId"] for i in items if i.get("contentDetails", {}).get("videoId")]
+        if not recent or not channel:
+            return result
+
+        search = optional_items(yt.search().list(
+            part="snippet", channelId=channel, type="video", order="viewCount", maxResults=8
+        ), "Video rankings")
+        ranked = [r["id"]["videoId"] for r in (search or []) if r.get("id", {}).get("videoId")]
+        ids = list(dict.fromkeys(recent + ranked))
+        details = yt.videos().list(part="snippet,statistics", id=",".join(ids)).execute()
+        videos = {
+            item["id"]: video_card(item) for item in details.get("items", [])
+            if item.get("snippet", {}).get("channelId") == channel
+            and item["snippet"].get("liveBroadcastContent") != "upcoming"
         }
-    except Exception as e:
-        return {"error": str(e)}
+
+        latest = max((videos[i] for i in recent if i in videos), key=lambda v: v["date"] or "", default=None)
+        result["latest"] = latest
+        # Do not label a partial recent-only list as the channel's top videos.
+        if ranked or (search == [] and not page.get("nextPageToken")):
+            result["top"] = sorted(videos.values(), key=lambda v: v["views"], reverse=True)[:3]
+        if not latest:
+            return result
+
+        rows = optional_items(yt.commentThreads().list(
+            part="snippet", videoId=latest["id"], maxResults=100,
+            order="relevance", textFormat="plainText",
+        ), "Latest video comments")
+        comments = []
+        for row in rows or []:
+            thread = row.get("snippet", {})
+            comment = thread.get("topLevelComment", {})
+            info = comment.get("snippet", {})
+            text = (info.get("textDisplay") or "").strip()
+            if text:
+                comments.append({
+                    "id": comment.get("id", ""),
+                    "text": text,
+                    "author": info.get("authorDisplayName") or "YouTube viewer",
+                    "likes": int(info.get("likeCount") or 0),
+                    "replies": int(thread.get("totalReplyCount") or 0),
+                    "publishedAt": info.get("publishedAt") or "",
+                })
+        sentiment = analyze_sentiment(comments)
+        comments.sort(key=lambda c: (c["likes"], c["replies"], c["publishedAt"]), reverse=True)
+        for group in result["topComments"]:
+            result["topComments"][group] = [
+                c for c in comments if group == "all" or c.get("tone") == group
+            ][:3]
+        result.update(
+            total_analyzed=len(comments),
+            sentiment=sentiment,
+            commentsStatus="unavailable" if rows is None else ("ok" if comments else "empty"),
+            topKeywords=top_words(c["text"] for c in comments),
+        )
+        return result
+
+
+@app.get("/api/nlp/{uploads_id}")
+def run_nlp_pipeline(uploads_id: str):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{10,80}", uploads_id):
+        raise HTTPException(400, "Invalid uploads playlist ID.")
+    return audience(uploads_id, int(monotonic() // 600))
+
 
 if __name__ == "__main__":
-    uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)
+    # Local default for Vite. Hosted deployments can supply HOST and PORT.
+    port = int(os.getenv("PORT", "8000"))
+    host = os.getenv("HOST") or ("0.0.0.0" if os.getenv("PORT") else "127.0.0.1")
+    uvicorn.run(app, host=host, port=port)

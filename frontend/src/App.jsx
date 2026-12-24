@@ -1,7 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { Line, Doughnut, Bar, Radar } from 'react-chartjs-2';
-import 'chart.js/auto';
 import toast, { Toaster } from 'react-hot-toast';
 import { db } from './firebase';
 import { useUserAuth } from './context/AuthContext';
@@ -11,32 +9,61 @@ import './App.css';
 /*                               ICON LIBRARY                                 */
 /* -------------------------------------------------------------------------- */
 
+import {
+  Play,
+  ArrowRight,
+  ArrowUpRight,
+  Menu,
+  X,
+  LayoutDashboard,
+  AudioLines,
+  DollarSign,
+  Zap,
+  Settings2,
+  LogOut,
+  Users,
+  Eye,
+  Video,
+  Globe,
+  Star,
+  ChevronRight,
+  ArrowLeftRight,
+  Lock,
+  Check,
+  EyeOff,
+  Sparkles,
+  RefreshCw,
+} from 'lucide-react';
+
+import './studio.css';
+
+const CreatorStudio = React.lazy(() => import('./StudioExtras'));
+
 const Icon = {
-  Play: ({ size = 20 }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M8 5.14v13.72a1 1 0 0 0 1.54.84l10.06-6.86a1 1 0 0 0 0-1.68L9.54 4.3A1 1 0 0 0 8 5.14Z" />
-    </svg>
-  ),
-  ArrowRight: ({ size = 18 }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M5 12h14" /><path d="m13 6 6 6-6 6" />
-    </svg>
-  ),
-  ArrowUpRight: ({ size = 18 }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M7 17 17 7" /><path d="M7 7h10v10" />
-    </svg>
-  ),
-  Menu: ({ size = 22 }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-      <path d="M4 6h16" /><path d="M4 12h16" /><path d="M4 18h16" />
-    </svg>
-  ),
-  X: ({ size = 22 }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-      <path d="m6 6 12 12" /><path d="m18 6-12 12" />
-    </svg>
-  ),
+  Play,
+  ArrowRight,
+  ArrowUpRight,
+  Menu,
+  X,
+  Grid: LayoutDashboard,
+  Brain: AudioLines,
+  Dollar: DollarSign,
+  Zap,
+  Settings: Settings2,
+  LogOut,
+  Users,
+  Eye,
+  Video,
+  Globe,
+  Star,
+  ChevronRight,
+  Switch: ArrowLeftRight,
+  Lock,
+  Check,
+  EyeOn: Eye,
+  EyeOff,
+  Spark: Sparkles,
+
   Youtube: ({ size = 22, fill = 'currentColor' }) => (
     <svg width={size} height={size} viewBox="0 0 24 24" fill={fill}>
       <path d="M23.5 6.19a3.01 3.01 0 0 0-2.12-2.13C19.51 3.56 12 3.56 12 3.56s-7.51 0-9.38.5A3.01 3.01 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.01 3.01 0 0 0 2.12 2.13c1.87.5 9.38.5 9.38.5s7.51 0 9.38-.5a3.01 3.01 0 0 0 2.12-2.13C24 15.93 24 12 24 12s0-3.93-.5-5.81Z" />
@@ -44,7 +71,14 @@ const Icon = {
     </svg>
   ),
   Instagram: ({ size = 22 }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+    >
       <rect x="2.5" y="2.5" width="19" height="19" rx="5" />
       <circle cx="12" cy="12" r="4.3" />
       <circle cx="17.3" cy="6.8" r="1" fill="currentColor" stroke="none" />
@@ -55,140 +89,139 @@ const Icon = {
       <path d="M24 12.07C24 5.4 18.63 0 12 0S0 5.4 0 12.07c0 6.02 4.39 11 10.13 11.93v-8.44H7.08v-3.49h3.05V9.72c0-3.03 1.79-4.7 4.53-4.7 1.31 0 2.68.24 2.68.24v2.96h-1.51c-1.49 0-1.96.93-1.96 1.88v2.27h3.34l-.53 3.49h-2.81V24C19.61 23.07 24 18.09 24 12.07Z" />
     </svg>
   ),
-  Grid: ({ size = 18 }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
-      <rect x="3" y="3" width="7" height="7" rx="1.4" /><rect x="14" y="3" width="7" height="7" rx="1.4" /><rect x="3" y="14" width="7" height="7" rx="1.4" /><rect x="14" y="14" width="7" height="7" rx="1.4" />
-    </svg>
-  ),
-  Brain: ({ size = 18 }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
-      <path d="M9.5 3A2.5 2.5 0 0 0 7 5.5v.4A3.2 3.2 0 0 0 4.2 9a3 3 0 0 0 1.1 5.75A3 3 0 0 0 8.6 19a2.4 2.4 0 0 0 2.4 2V6a3 3 0 0 0-1.5-3Z" />
-      <path d="M14.5 3A2.5 2.5 0 0 1 17 5.5v.4A3.2 3.2 0 0 1 19.8 9a3 3 0 0 1-1.1 5.75A3 3 0 0 1 15.4 19a2.4 2.4 0 0 1-2.4 2V6a3 3 0 0 1 1.5-3Z" />
-      <path d="M8.2 9.3h2.4M13.4 9.3h2.4M8.8 13.1h1.8M13.4 13.1h1.8" />
-    </svg>
-  ),
-  Dollar: ({ size = 18 }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
-      <path d="M12 1v22" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-    </svg>
-  ),
-  Zap: ({ size = 18 }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="m13 2-9 12h7l-1 8 9-12h-7l1-8Z" />
-    </svg>
-  ),
-  Settings: ({ size = 18 }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
-      <circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .32 1.81l.06.06-2.83 2.83-.06-.06A1.65 1.65 0 0 0 15 19.4a1.65 1.65 0 0 0-1 .6 1.65 1.65 0 0 0-.51 1.2V21h-4v-.09A1.65 1.65 0 0 0 8.5 19.4a1.65 1.65 0 0 0-1.81.32l-.06.06-2.83-2.83.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-.6-1H4a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.32-1.81l-.06-.06 2.83-2.83.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-.6A1.65 1.65 0 0 0 10.5 2.8V2h4v.8A1.65 1.65 0 0 0 15 4.6a1.65 1.65 0 0 0 1.81-.32l.06-.06 2.83 2.83-.06.06A1.65 1.65 0 0 0 19.4 9c.17.62.73 1 1.4 1h.2v4h-.2c-.67 0-1.23.38-1.4 1Z" />
-    </svg>
-  ),
-  LogOut: ({ size = 18 }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" />
-    </svg>
-  ),
-  Users: ({ size = 16 }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 20v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" />
-    </svg>
-  ),
-  Eye: ({ size = 16 }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M1.5 12S5.5 4 12 4s10.5 8 10.5 8S18.5 20 12 20 1.5 12 1.5 12Z" /><circle cx="12" cy="12" r="3" />
-    </svg>
-  ),
-  Video: ({ size = 16 }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <polygon points="23 7 16 12 23 17 23 7" /><rect x="1" y="5" width="15" height="14" rx="2" />
-    </svg>
-  ),
-  Globe: ({ size = 18 }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
-      <circle cx="12" cy="12" r="10" /><line x1="2" y1="12" x2="22" y2="12" /><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z" />
-    </svg>
-  ),
-  Star: ({ size = 16 }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.86L12 17.77l-6.18 3.23L7 14.14l-5-4.87 6.91-1.01L12 2Z" /></svg>
-  ),
-  ChevronRight: ({ size = 15 }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><polyline points="9 18 15 12 9 6" /></svg>
-  ),
-  Switch: ({ size = 18 }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-      <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
-    </svg>
-  ),
-  Lock: ({ size = 16 }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <rect x="4" y="10" width="16" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" />
-    </svg>
-  ),
-  Check: ({ size = 16 }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="m5 12 4 4L19 6" />
-    </svg>
-  ),
-  EyeOn: ({ size = 18 }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" />
-    </svg>
-  ),
-  EyeOff: ({ size = 18 }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="m3 3 18 18" /><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" /><path d="M9.9 5.2A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a18 18 0 0 1-3.1 4.2" /><path d="M6.1 6.2C3.5 8.2 2 12 2 12s3.5 7 10 7c1.7 0 3.2-.4 4.5-1.1" />
-    </svg>
-  ),
-  Spark: ({ size = 18 }) => (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-      <path d="m12 2 1.2 5.2L18 9l-4.8 1.8L12 16l-1.2-5.2L6 9l4.8-1.8L12 2Z" /><path d="m19 14 .7 2.3L22 17l-2.3.7L19 20l-.7-2.3L16 17l2.3-.7L19 14Z" />
-    </svg>
-  ),
 };
 
 /* -------------------------------------------------------------------------- */
 /*                              HELPER COMPONENTS                             */
 /* -------------------------------------------------------------------------- */
 
-function AnimatedNumber({ value = 0, prefix = '', suffix = '', duration = 1200 }) {
-  const [display, setDisplay] = useState(0);
-
+// Two reusable SVG layers. The pointer only translates the whole ribbon.
+// No canvas redraw, per-frame path generation, or React state on mouse moves.
+const StudioWaves = React.memo(function StudioWaves() {
+  const ref = useRef(null);
   useEffect(() => {
-    const numericValue = Number(value) || 0;
-    let frame = 0;
-    const start = performance.now();
-    const animate = (time) => {
-      const progress = Math.min((time - start) / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 4);
-      setDisplay(Math.round(numericValue * eased));
-      if (progress < 1) frame = requestAnimationFrame(animate);
+    const layer = ref.current;
+    const page = layer.parentElement;
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let frame = 0,
+      visible = false,
+      dx = 0,
+      dy = 0;
+    function apply() {
+      frame = 0;
+      layer.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)';
+    }
+    function move(e) {
+      if (!visible || preference.matches || e.pointerType !== 'mouse') return;
+      dx = (e.clientX / window.innerWidth - 0.5) * 54;
+      dy = (e.clientY / window.innerHeight - 0.5) * 70;
+      if (!frame) frame = requestAnimationFrame(apply);
+    }
+    function home() {
+      dx = 0;
+      dy = 0;
+      cancelAnimationFrame(frame);
+      apply();
+    }
+    function update() {
+      layer.classList.toggle('running', visible && !document.hidden && !preference.matches);
+      if (!visible || preference.matches) home();
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      update();
+    });
+    observer.observe(page);
+    page.addEventListener('pointermove', move, { passive: true });
+    page.addEventListener('pointerleave', home);
+    document.addEventListener('visibilitychange', update);
+    preference.addEventListener('change', update);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      page.removeEventListener('pointermove', move);
+      page.removeEventListener('pointerleave', home);
+      document.removeEventListener('visibilitychange', update);
+      preference.removeEventListener('change', update);
     };
-    frame = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(frame);
-  }, [value, duration]);
-
-  return <>{prefix}{display.toLocaleString()}{suffix}</>;
-}
+  }, []);
+  return (
+    <div aria-hidden="true" className="silk" ref={ref}>
+      {[0, 1].map((layer) => (
+        <svg key={layer} viewBox="0 0 1500 520" preserveAspectRatio="none" fill="none">
+          <defs>
+            <linearGradient id={'silk' + layer} x1="0%" x2="100%">
+              <stop stopColor="#67e8f9" />
+              <stop offset=".32" stopColor="#9086ff" />
+              <stop offset=".6" stopColor="#da87ff" />
+              <stop offset="1" stopColor="#5eead4" />
+            </linearGradient>
+          </defs>
+          <path
+            fill={'url(#silk' + layer + ')'}
+            opacity={layer === 0 ? 0.085 : 0.065}
+            d={
+              layer === 0
+                ? 'M-40 230 C325 550 514 500 802 245 S1280 50 1550 220 C1250 205 1096 102 802 336 C514 331 325 420 -40 360 Z'
+                : 'M-40 240 C320 80 540 555 810 312 S1250 200 1550 64 Q1260 350 810 390 C540 451 320 262 -40 357 Z'
+            }
+          />
+          {Array.from({ length: 14 }, (_, i) => (
+            <path
+              key={i}
+              stroke={'url(#silk' + layer + ')'}
+              strokeWidth="1.25"
+              strokeOpacity={0.15 + i * 0.018}
+              d={
+                layer === 0
+                  ? 'M-40 ' +
+                    (230 + i * 10) +
+                    ' C325 ' +
+                    (550 - i * 10) +
+                    ' 514 ' +
+                    (500 - i * 13) +
+                    ' 802 ' +
+                    (245 + i * 7) +
+                    ' S1280 ' +
+                    (50 + i * 15) +
+                    ' 1550 220'
+                  : 'M-40 ' +
+                    (240 + i * 9) +
+                    ' C320 ' +
+                    (80 + i * 14) +
+                    ' 540 ' +
+                    (555 - i * 8) +
+                    ' 810 ' +
+                    (312 + i * 6) +
+                    ' S1250 200 1550 ' +
+                    (64 + i * 16)
+              }
+            />
+          ))}
+        </svg>
+      ))}
+    </div>
+  );
+});
 
 function AppLogo({ compact = false }) {
   return (
     <div className={`app-logo ${compact ? 'compact' : ''}`}>
       <div className="app-logo-mark" aria-hidden="true">
-        <svg
-          className="logo-orbit-svg"
-          width={compact ? 18 : 22}
-          height={compact ? 18 : 22}
-          viewBox="0 0 24 24"
-          fill="none"
-        >
-          <circle className="logo-core" cx="12" cy="12" r="3.1" fill="currentColor" />
-          <ellipse className="logo-orbit logo-orbit-a" cx="12" cy="12" rx="8.7" ry="4.2" stroke="currentColor" strokeWidth="1.5" />
-          <ellipse className="logo-orbit logo-orbit-b" cx="12" cy="12" rx="8.7" ry="4.2" stroke="currentColor" strokeWidth="1.5" transform="rotate(60 12 12)" />
-          <circle className="logo-node node-a" cx="19.1" cy="10.3" r="1.35" fill="currentColor" />
-          <circle className="logo-node node-b" cx="7.1" cy="5.7" r="1.35" fill="currentColor" />
-          <circle className="logo-node node-c" cx="10.5" cy="18.8" r="1.35" fill="currentColor" />
+        <svg width="25" height="25" viewBox="0 0 32 32" fill="none">
+          <path
+            d="M5 13v6M10 8v16M15 5v22"
+            stroke="currentColor"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+          />
+
+          <path d="M20 8 30 16 20 24Z" fill="currentColor" />
         </svg>
       </div>
-      <span>Social<span>Dash</span></span>
+      <span>
+        Social<span>Dash</span>
+      </span>
     </div>
   );
 }
@@ -205,65 +238,321 @@ function BackgroundFX({ landing = false }) {
   );
 }
 
-function FeatureCard({ icon, eyebrow, title, text, index }) {
-  const visuals = [
-    <div className="feature-visual analytics-visual" aria-hidden="true">
-      <div className="feature-stat-row">
-        <div><small>Subscribers</small><strong>128.4K</strong><b>+3.2%</b></div>
-        <div><small>Views</small><strong>4.82M</strong><b>+8.7%</b></div>
-        <div><small>Reach</small><strong>6.12M</strong><b>+5.1%</b></div>
-      </div>
-      <svg className="feature-sparkline" viewBox="0 0 680 130" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id="featureLineFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#ff2d1b" stopOpacity=".28" />
-            <stop offset="1" stopColor="#ff2d1b" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <path d="M0 108 C65 100 80 88 130 92 S220 83 260 68 S338 74 385 55 S470 54 520 39 S615 31 680 12 V130 H0Z" fill="url(#featureLineFill)" />
-        <path d="M0 108 C65 100 80 88 130 92 S220 83 260 68 S338 74 385 55 S470 54 520 39 S615 31 680 12" fill="none" stroke="#ff2d1b" strokeWidth="3.2" strokeLinecap="round" />
-      </svg>
-    </div>,
+const tourItems = [
+  {
+    id: 'analytics',
+    icon: Icon.Grid,
+    title: 'Channel analytics',
+    line: 'Watch your channel grow.',
+    color: '#b29bff',
+    heading: 'See when your audience grows.',
+    detail:
+      'Compare the last 7 or 15 subscriber snapshots and spot gains and losses. Your studio checks the public count every minute while the tab is active.',
+  },
+  {
+    id: 'intelligence',
+    icon: Icon.Brain,
+    title: 'Audience AI',
+    line: 'Find the feedback that matters.',
+    color: '#79cbff',
+    heading: 'Hear what viewers are saying.',
+    detail:
+      'Compare your latest upload with your three most watched videos. Filter its most liked comments by sentiment.',
+  },
+  {
+    id: 'monetization',
+    icon: Icon.Dollar,
+    title: 'Monetization',
+    line: 'Price your next sponsorship.',
+    color: '#67e4c4',
+    heading: 'Try a sponsorship estimate.',
+    detail:
+      'Move the slider to change the rate per 1,000 views. This example uses 50,000 views per video. Your studio uses your channel average.',
+  },
+  {
+    id: 'workspace',
+    icon: Icon.Zap,
+    title: 'Creator Command Center',
+    line: 'Keep your next goal in sight.',
+    color: '#f6b987',
+    heading: 'Set a goal for your channel.',
+    detail:
+      'Track your next subscriber milestone alongside your videos, comments and sponsorship estimates. The studio celebrates when you cross your goal.',
+  },
+];
 
-    <div className="feature-visual audience-visual" aria-hidden="true">
-      <div className="audience-bars">
-        <div><span>Creator tools</span><b>72%</b><i><em style={{ width: '72%' }} /></i></div>
-        <div><span>Editing workflow</span><b>58%</b><i><em style={{ width: '58%' }} /></i></div>
-        <div><span>New uploads</span><b>49%</b><i><em style={{ width: '49%' }} /></i></div>
-        <div><span>Gear & setup</span><b>35%</b><i><em style={{ width: '35%' }} /></i></div>
-      </div>
-    </div>,
-
-    <div className="feature-visual money-mini-visual" aria-hidden="true">
-      <small>ESTIMATED INTEGRATION</small>
-      <strong>$24,800</strong>
-      <span>based on historical viewership signals</span>
-      <div className="money-mini-bars">
-        <i style={{ height: '36%' }} /><i style={{ height: '55%' }} /><i style={{ height: '47%' }} /><i style={{ height: '70%' }} /><i style={{ height: '62%' }} /><i style={{ height: '87%' }} /><i style={{ height: '100%' }} />
-      </div>
-    </div>
+function TourExample({ item }) {
+  const [rate, setRate] = useState(20);
+  const [limit, setLimit] = useState(7);
+  const [tone, setTone] = useState(0);
+  const [goal, setGoal] = useState(130000);
+  const samples = [
+    ['Positive', 'The lighting walkthrough helped me film my first video.', 82],
+    ['Neutral', 'Which lens did you use for the opening shot?', 12],
+    ['Negative', 'The music was too loud during the interview.', 6],
   ];
-
+  const counts = [18, 29, 34, 22, 42, 48, 38, 40, 50, 63, 58, 75, 70, 83, 97].slice(-limit);
   return (
-    <article className={`feature-card feature-card-${index + 1} reveal-card`} style={{ '--delay': `${index * 70}ms` }}>
-      <div className="feature-card-head">
-        <div className="feature-icon">{icon}</div>
-        <div className="feature-eyebrow">{eyebrow}</div>
+    <div className="tour-example">
+      <div className="tour-example-head">
+        <span>Sample data</span>
+        {item === 0 ? (
+          <div className="tour-options">
+            {[7, 15].map((n) => (
+              <button
+                key={n}
+                aria-label={'Last ' + n + ' snapshots'}
+                aria-pressed={limit === n}
+                onClick={() => setLimit(n)}
+              >
+                {n} snapshots
+              </button>
+            ))}
+          </div>
+        ) : item === 1 ? (
+          <b>
+            {samples[tone][2]}% {samples[tone][0].toLowerCase()}
+          </b>
+        ) : item === 2 ? (
+          <b>${(50 * rate).toLocaleString('en-US')} per video</b>
+        ) : (
+          <b>{((128420 / goal) * 100).toFixed(1)}% of goal</b>
+        )}
       </div>
-      <h3>{title}</h3>
-      <p>{text}</p>
-      {visuals[index] || null}
-      {index === 3 && (
-        <div className="command-tabs" aria-hidden="true">
-          <span>Overview</span>
-          <span>Audience AI</span>
-          <span>Monetization</span>
+      {item === 0 && (
+        <div className="tour-bars" key={limit} aria-label="Example subscriber history">
+          {counts.map((h, i) => (
+            <i key={i} style={{ height: h + '%', animationDelay: i * 22 + 'ms' }} />
+          ))}
         </div>
       )}
-      <div className="feature-line" />
-    </article>
+      {item === 1 && (
+        <>
+          <div className="tour-options">
+            {samples.map(([label], i) => (
+              <button key={label} onClick={() => setTone(i)} aria-pressed={tone === i}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <p key={tone} className="tour-quote">
+            “{samples[tone][1]}”
+          </p>
+        </>
+      )}
+      {item === 2 && (
+        <label className="tour-rate">
+          Rate per 1,000 views <b>${rate}</b>
+          <input
+            type="range"
+            min="5"
+            max="60"
+            value={rate}
+            onChange={(e) => setRate(Number(e.target.value))}
+          />
+        </label>
+      )}
+      {item === 3 && (
+        <>
+          <div className="tour-progress">
+            <i style={{ width: (128420 / goal) * 100 + '%' }} />
+          </div>
+          <div className="tour-options" aria-label="Example subscriber goal">
+            {[130000, 150000, 200000].map((n) => (
+              <button key={n} aria-pressed={goal === n} onClick={() => setGoal(n)}>
+                {n / 1000}K
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
   );
 }
+
+function scrollMotion() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+}
+
+function StudioTour({ item, select, onGetStarted }) {
+  const active = tourItems[item];
+  const detail = useRef(null);
+  function chooseTool(index) {
+    select(index);
+    // Keep the example visible when a card is near the bottom of the screen.
+    requestAnimationFrame(() => {
+      const panel = detail.current;
+      if (panel && panel.getBoundingClientRect().bottom > window.innerHeight) {
+        panel.scrollIntoView({ block: 'nearest', behavior: scrollMotion() });
+      }
+    });
+  }
+  return (
+    <>
+      <section id="features" aria-labelledby="tour-title" className="sd-tour">
+        <div className="tour-head">
+          <h2 id="tour-title">Explore your studio</h2>
+          <span>Try a tool</span>
+        </div>
+        <div className="tour-grid">
+          {tourItems.map(({ id, title, line, icon: Glyph, color }, i) => (
+            <button
+              type="button"
+              key={id}
+              aria-pressed={item === i}
+              aria-controls="tour-detail"
+              className="tour-tile"
+              onClick={() => chooseTool(i)}
+              style={{ '--accent': color }}
+            >
+              <span>
+                <i>
+                  <Glyph size={20} />
+                </i>
+                <Icon.ArrowUpRight size={17} />
+              </span>
+              <strong>{title}</strong>
+              <small>{line}</small>
+            </button>
+          ))}
+        </div>
+        <div id="tour-detail" ref={detail} aria-live="polite" style={{ '--accent': active.color }}>
+          <div className="tour-demo" key={active.id}>
+            <div>
+              <h3>{active.heading}</h3>
+              <p>{active.detail}</p>
+            </div>
+            <TourExample item={item} />
+          </div>
+        </div>
+      </section>
+      <section id="workflow" className="tour-start" aria-label="How it works">
+        <div>
+          <h2>How it works</h2>
+          <ol>
+            {['Create an account', 'Add your YouTube channel ID', 'Explore your analytics'].map(
+              (label, i) => (
+                <li key={label}>
+                  <b>{i + 1}</b>
+                  {label}
+                </li>
+              ),
+            )}
+          </ol>
+        </div>
+        <button className="nav-cta" onClick={onGetStarted}>
+          Get started <Icon.ArrowRight size={17} />
+        </button>
+      </section>
+    </>
+  );
+}
+
+// A fixed pool of particles moves away from the pointer and settles back.
+// Stop scheduling frames when the page is idle, hidden or in reduced motion.
+const PointerDrift = React.memo(function PointerDrift() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const field = ref.current;
+    const media = window.matchMedia(
+      '(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)',
+    );
+    const dots = Array.from(field.children, (node, i) => ({
+      node,
+      x: ((i % 10) + 0.18 + (0.62 * ((i * 17) % 23)) / 23) / 10,
+      y: (Math.floor(i / 10) + 0.15 + (0.7 * ((i * 13) % 19)) / 19) / 6,
+      dx: 0,
+      dy: 0,
+    }));
+    let frame = 0,
+      px = -1000,
+      py = -1000,
+      width = 0,
+      height = 0;
+    const glow = field.nextElementSibling;
+    let pointerChanged = false;
+    function render() {
+      frame = 0;
+      if (!media.matches || document.hidden) return;
+      if (pointerChanged) {
+        pointerChanged = false;
+        glow.style.opacity = '1';
+        glow.style.transform = 'translate3d(' + px + 'px,' + py + 'px,0)';
+      }
+      let moving = false;
+      for (const d of dots) {
+        const x = d.x * width - px,
+          y = d.y * height - py;
+        const r = Math.max(1, Math.hypot(x, y));
+        const force = (76 * Math.max(0, 1 - r / 178) ** 2) / r;
+        const dx = x * force - d.dx,
+          dy = y * force - d.dy;
+        if (Math.abs(dx) + Math.abs(dy) < 0.12) continue;
+        moving = true;
+        d.dx += dx * 0.17;
+        d.dy += dy * 0.17;
+        d.node.style.transform = 'translate3d(' + d.dx + 'px,' + d.dy + 'px,0)';
+      }
+      if (moving) frame = requestAnimationFrame(render);
+    }
+    function wake() {
+      if (!frame && media.matches && !document.hidden) frame = requestAnimationFrame(render);
+    }
+    function move(e) {
+      if (!media.matches || e.pointerType !== 'mouse') return;
+      px = e.clientX;
+      py = e.clientY;
+      pointerChanged = true;
+      wake();
+    }
+    function leave() {
+      px = py = -1000;
+      pointerChanged = false;
+      glow.style.opacity = '0';
+      wake();
+    }
+    function reset() {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      width = window.innerWidth;
+      height = window.innerHeight;
+      dots.forEach((d) => {
+        d.dx = 0;
+        d.dy = 0;
+        d.node.style.transform = 'none';
+        d.node.style.left = d.x * 100 + '%';
+        d.node.style.top = d.y * 100 + '%';
+      });
+      leave();
+    }
+    reset();
+    window.addEventListener('pointermove', move, { passive: true });
+    document.documentElement.addEventListener('pointerleave', leave);
+    window.addEventListener('blur', leave);
+    window.addEventListener('resize', reset);
+    document.addEventListener('visibilitychange', reset);
+    media.addEventListener('change', reset);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('pointermove', move);
+      document.documentElement.removeEventListener('pointerleave', leave);
+      window.removeEventListener('blur', leave);
+      window.removeEventListener('resize', reset);
+      document.removeEventListener('visibilitychange', reset);
+      media.removeEventListener('change', reset);
+    };
+  }, []);
+  return (
+    <div className="sd-drift" aria-hidden="true">
+      <div ref={ref}>
+        {Array.from({ length: 60 }, (_, i) => (
+          <i key={i} />
+        ))}
+      </div>
+      <span />
+    </div>
+  );
+});
 
 function MiniDashboardPreview() {
   const bars = [52, 68, 44, 79, 62, 91, 73, 97, 84, 100];
@@ -278,12 +567,16 @@ function MiniDashboardPreview() {
             <div className="tiny-dot green" />
             <span>Creator HQ</span>
           </div>
-          <div className="preview-live"><span /> LIVE SYNC</div>
+          <div className="preview-live">
+            <span /> STUDIO PREVIEW
+          </div>
         </div>
 
         <div className="preview-body">
           <div className="preview-sidebar">
-            <div className="preview-sidebar-logo"><Icon.Play size={11} /></div>
+            <div className="preview-sidebar-logo">
+              <Icon.Play size={11} />
+            </div>
             <div className="preview-side-line active" />
             <div className="preview-side-line" />
             <div className="preview-side-line" />
@@ -297,7 +590,7 @@ function MiniDashboardPreview() {
                 <div className="preview-kicker">YOUTUBE ANALYTICS</div>
                 <div className="preview-title">Creator Performance</div>
               </div>
-              <div className="preview-sync">Updated just now</div>
+              <div className="preview-sync">Sample data</div>
             </div>
 
             <div className="preview-stats">
@@ -319,24 +612,35 @@ function MiniDashboardPreview() {
               <div className="preview-panel preview-chart-panel">
                 <div className="preview-panel-header">
                   <div>
-                    <strong>Live Velocity</strong>
+                    <strong>Subscriber history</strong>
                     <small>Subscriber trajectory</small>
                   </div>
-                  <span className="preview-chip">REAL-TIME</span>
+                  <span className="preview-chip">PREVIEW</span>
                 </div>
                 <div className="preview-chart">
                   <svg viewBox="0 0 700 220" preserveAspectRatio="none">
                     <defs>
                       <linearGradient id="previewFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0" stopColor="#ff2d1b" stopOpacity="0.34" />
-                        <stop offset="1" stopColor="#ff2d1b" stopOpacity="0" />
+                        <stop offset="0" stopColor="#a78bfa" stopOpacity="0.34" />
+                        <stop offset="1" stopColor="#a78bfa" stopOpacity="0" />
                       </linearGradient>
                     </defs>
-                    <path d="M0 196 C70 184 98 164 142 170 S220 152 268 142 S346 120 390 132 S462 92 505 102 S588 58 700 28 V220 H0Z" fill="url(#previewFill)" />
-                    <path d="M0 196 C70 184 98 164 142 170 S220 152 268 142 S346 120 390 132 S462 92 505 102 S588 58 700 28" fill="none" stroke="#ff2d1b" strokeWidth="4" strokeLinecap="round" />
+                    <path
+                      d="M0 196 C70 184 98 164 142 170 S220 152 268 142 S346 120 390 132 S462 92 505 102 S588 58 700 28 V220 H0Z"
+                      fill="url(#previewFill)"
+                    />
+                    <path
+                      d="M0 196 C70 184 98 164 142 170 S220 152 268 142 S346 120 390 132 S462 92 505 102 S588 58 700 28"
+                      fill="none"
+                      stroke="#a78bfa"
+                      strokeWidth="4"
+                      strokeLinecap="round"
+                    />
                   </svg>
                   <div className="preview-chart-bars">
-                    {bars.map((height, i) => <span key={i} style={{ height: `${height}%` }} />)}
+                    {bars.map((height, i) => (
+                      <span key={i} style={{ height: `${height}%` }} />
+                    ))}
                   </div>
                 </div>
               </div>
@@ -350,19 +654,36 @@ function MiniDashboardPreview() {
                   <Icon.Brain size={15} />
                 </div>
                 <div className="ai-score">
-                  <div className="ai-score-ring"><span>82</span></div>
+                  <div className="ai-score-ring">
+                    <span>82%</span>
+                  </div>
                   <div>
-                    <div className="ai-score-title">Channel Health</div>
-                    <div className="ai-score-copy">High audience momentum</div>
+                    <div className="ai-score-title">Positive feedback</div>
+                    <div className="ai-score-copy">Latest video sample</div>
                   </div>
                 </div>
                 <div className="sentiment-mini">
-                  <div><span>Positive</span><b>71%</b></div>
-                  <div className="sentiment-track"><i style={{ width: '71%' }} /></div>
-                  <div><span>Neutral</span><b>20%</b></div>
-                  <div className="sentiment-track"><i style={{ width: '20%' }} /></div>
-                  <div><span>Negative</span><b>9%</b></div>
-                  <div className="sentiment-track"><i style={{ width: '9%' }} /></div>
+                  <div>
+                    <span>Positive</span>
+                    <b>82%</b>
+                  </div>
+                  <div className="sentiment-track">
+                    <i style={{ width: '82%' }} />
+                  </div>
+                  <div>
+                    <span>Neutral</span>
+                    <b>12%</b>
+                  </div>
+                  <div className="sentiment-track">
+                    <i style={{ width: '12%' }} />
+                  </div>
+                  <div>
+                    <span>Negative</span>
+                    <b>6%</b>
+                  </div>
+                  <div className="sentiment-track">
+                    <i style={{ width: '6%' }} />
+                  </div>
                 </div>
               </div>
             </div>
@@ -376,18 +697,26 @@ function MiniDashboardPreview() {
 function LandingPage({ onLogin, onGetStarted }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  const [item, setItem] = useState(0);
   const scrollTo = (id) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const option = tourItems.findIndex((entry) => entry.id === id);
+    if (option !== -1) setItem(option);
     setMobileOpen(false);
+    const target = option === -1 ? id : 'features';
+    document.getElementById(target)?.scrollIntoView({ behavior: scrollMotion(), block: 'start' });
   };
-
   return (
     <div className="public-page">
       <BackgroundFX landing />
+      <StudioWaves />
+      <PointerDrift />
 
       <header className="public-nav">
         <div className="public-nav-inner">
-          <button className="nav-logo-button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+          <button
+            className="nav-logo-button"
+            onClick={() => window.scrollTo({ top: 0, behavior: scrollMotion() })}
+          >
             <AppLogo />
           </button>
 
@@ -397,19 +726,28 @@ function LandingPage({ onLogin, onGetStarted }) {
             <button onClick={() => scrollTo('monetization')}>Monetization</button>
             <button onClick={() => scrollTo('workflow')}>How it works</button>
             <div className="mobile-nav-actions">
-              <button className="nav-login" onClick={onLogin}>Login</button>
-              <button className="nav-cta" onClick={onGetStarted}>Get Started <Icon.ArrowRight size={16} /></button>
+              <button className="nav-login" onClick={onLogin}>
+                Login
+              </button>
+              <button className="nav-cta" onClick={onGetStarted}>
+                Get started <Icon.ArrowRight size={16} />
+              </button>
             </div>
           </nav>
 
           <div className="desktop-nav-actions">
-            <button className="nav-login" onClick={onLogin}>Login</button>
-            <button className="nav-cta" onClick={onGetStarted}>Get Started <Icon.ArrowRight size={16} /></button>
+            <button className="nav-login" onClick={onLogin}>
+              Login
+            </button>
+            <button className="nav-cta" onClick={onGetStarted}>
+              Get started <Icon.ArrowRight size={16} />
+            </button>
           </div>
 
           <button
             className="mobile-menu"
-            onClick={() => setMobileOpen(v => !v)}
+            onClick={() => setMobileOpen((v) => !v)}
+            aria-expanded={mobileOpen}
             aria-label="Toggle menu"
             type="button"
           >
@@ -425,235 +763,94 @@ function LandingPage({ onLogin, onGetStarted }) {
           <div className="hero-copy">
             <div className="hero-badge">
               <span className="badge-pulse" />
-              BUILT FOR THE NEXT GENERATION OF CREATORS
+              YOUTUBE / CREATOR STUDIO
             </div>
 
-            <h1>
-              Turn your content
-              <span> into a growth system.</span>
+            <h1 aria-label="Know what clicks.">
+              Know what
+              <span>clicks.</span>
             </h1>
 
             <p className="hero-description">
-              SocialDash brings live social media analytics, audience intelligence,
-              content insights and monetization estimates into one beautifully
-              designed creator workspace.
+              Track your channel, see what viewers are saying and price your next sponsorship in one
+              studio.
             </p>
 
             <div className="hero-actions">
               <button className="hero-primary" onClick={onGetStarted}>
-                Start building your advantage
+                Open my studio
                 <Icon.ArrowRight size={18} />
               </button>
               <button className="hero-secondary" onClick={() => scrollTo('features')}>
-                <span className="play-circle"><Icon.Play size={12} /></span>
-                Explore the platform
+                <span className="play-circle">
+                  <Icon.Play size={12} />
+                </span>
+                Take a tour
               </button>
             </div>
 
             <div className="hero-proof-row">
-              <div className="proof-item"><span className="proof-check"><Icon.Check size={12} /></span>Live API analytics</div>
-              <div className="proof-item"><span className="proof-check"><Icon.Check size={12} /></span>Audience AI</div>
-              <div className="proof-item"><span className="proof-check"><Icon.Check size={12} /></span>Monetization</div>
+              <div className="proof-item">
+                <span className="proof-check">
+                  <Icon.Check size={12} />
+                </span>
+                Channel stats
+              </div>
+              <div className="proof-item">
+                <span className="proof-check">
+                  <Icon.Check size={12} />
+                </span>
+                Audience AI
+              </div>
+              <div className="proof-item">
+                <span className="proof-check">
+                  <Icon.Check size={12} />
+                </span>
+                Monetization
+              </div>
             </div>
           </div>
 
           <div className="hero-visual">
             <div className="floating-metric floating-left">
-              <span className="metric-orb"><Icon.Users size={15} /></span>
-              <div><small>Subscribers</small><strong>128.4K</strong><b>+3.2%</b></div>
+              <span className="metric-orb">
+                <Icon.Users size={15} />
+              </span>
+              <div>
+                <small>Subscribers</small>
+                <strong>128.4K</strong>
+                <b>+3.2%</b>
+              </div>
             </div>
 
             <div className="floating-metric floating-right">
-              <span className="metric-orb purple"><Icon.Brain size={15} /></span>
-              <div><small>Audience AI</small><strong>82 / 100</strong><b>Healthy</b></div>
+              <span className="metric-orb purple">
+                <Icon.Brain size={15} />
+              </span>
+              <div>
+                <small>Audience AI</small>
+                <strong>82%</strong>
+                <b>Positive</b>
+              </div>
             </div>
 
             <MiniDashboardPreview />
           </div>
         </section>
 
-        <section className="creator-strip">
-          <div className="creator-strip-inner">
-            <span>ONE WORKSPACE FOR</span>
-            <div><Icon.Youtube size={17} /> YouTube</div>
-            <div><Icon.Instagram size={17} /> Instagram</div>
-            <div><Icon.Facebook size={17} /> Meta</div>
-            <div className="strip-divider" />
-            <span>LIVE DATA • AI • MONETIZATION</span>
-          </div>
-        </section>
-
-        <section id="features" className="section-shell">
-          <div className="section-intro">
-            <div className="section-tag">WHAT'S INSIDE</div>
-            <h2>Everything you need to understand what is happening behind your content.</h2>
-            <p>
-              SocialDash is more than a dashboard. It connects performance data,
-              audience behavior and commercial insight into one continuous workflow.
-            </p>
-          </div>
-
-          <div className="feature-grid">
-            <FeatureCard
-              index={0}
-              icon={<Icon.Youtube size={20} />}
-              eyebrow="01 • LIVE ANALYTICS"
-              title="Live Creator Analytics"
-              text="Track subscribers, views, published assets and projected reach with live API synchronization and historical trajectory data."
-            />
-            <FeatureCard
-              index={1}
-              icon={<Icon.Brain size={20} />}
-              eyebrow="02 • AUDIENCE AI"
-              title="Audience AI"
-              text="Use DBSCAN topic clustering and VADER sentiment analysis to understand what your audience is actually saying."
-            />
-            <FeatureCard
-              index={2}
-              icon={<Icon.Dollar size={20} />}
-              eyebrow="03 • MONETIZATION"
-              title="Monetization Intelligence"
-              text="Estimate sponsorship value from viewership signals and explore story, dedicated and series deal scenarios."
-            />
-            <FeatureCard
-              index={3}
-              icon={<Icon.Zap size={20} />}
-              eyebrow="04 • CREATOR WORKSPACE"
-              title="Creator Command Center"
-              text="Switch between Overview, Audience AI and Monetization without losing context. Your connected workspace stays ready whenever you return."
-            />
-          </div>
-        </section>
-
-        <section id="intelligence" className="dark-section">
-          <div className="section-shell intelligence-layout">
-            <div className="intelligence-copy">
-              <div className="section-tag red">AUDIENCE AI</div>
-              <h2>Your comments are a source of strategy.</h2>
-              <p>
-                SocialDash turns audience conversations into a signal you can use.
-                Topic clusters surface recurring themes, while sentiment analysis
-                shows whether the audience reaction is moving in a healthy direction.
-              </p>
-
-              <div className="intelligence-bullets">
-                <div><span><Icon.Check size={13} /></span><strong>DBSCAN topic clustering</strong><small>Group similar comments into meaningful themes.</small></div>
-                <div><span><Icon.Check size={13} /></span><strong>VADER sentiment analysis</strong><small>See positive, neutral and negative reaction at a glance.</small></div>
-                <div><span><Icon.Check size={13} /></span><strong>Keyword discovery</strong><small>Spot the words and subjects repeatedly showing up.</small></div>
-              </div>
-            </div>
-
-            <div className="intelligence-visual glass-surface">
-              <div className="ai-window-head">
-                <div><span className="ai-status-dot" /> Audience intelligence</div>
-                <span className="ai-live-chip">LIVE MODEL</span>
-              </div>
-
-              <div className="ai-main-score">
-                <div className="ai-big-ring"><span>82</span><small>health</small></div>
-                <div>
-                  <small>Channel Health</small>
-                  <strong>Strong audience momentum</strong>
-                  <p>7 active conversation clusters detected</p>
-                </div>
-              </div>
-
-              <div className="ai-cluster-list">
-                {[
-                  ['Creator tools', 72, '#ff2d1b'],
-                  ['Editing workflow', 58, '#8b5cf6'],
-                  ['New uploads', 49, '#3b82f6'],
-                  ['Gear & setup', 35, '#10b981'],
-                ].map(([name, amount, color]) => (
-                  <div key={name} className="ai-cluster-row">
-                    <div><span className="cluster-bullet" style={{ background: color }} />{name}</div>
-                    <b>{amount}%</b>
-                    <span className="cluster-line"><i style={{ width: `${amount}%`, background: color }} /></span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="monetization" className="section-shell monetization-section">
-          <div className="monetization-card">
-            <div className="money-glow" />
-            <div className="money-copy">
-              <div className="section-tag green">MONETIZATION INTELLIGENCE</div>
-              <h2>Know what your audience could be worth.</h2>
-              <p>
-                SocialDash uses your channel's historical performance to create a
-                sponsorship benchmark for brand integrations, dedicated videos and
-                larger series opportunities.
-              </p>
-
-              <div className="money-checks">
-                <div><Icon.Check size={13} />Average views per video</div>
-                <div><Icon.Check size={13} />Industry CPM baseline</div>
-                <div><Icon.Check size={13} />Platform multiplier</div>
-              </div>
-            </div>
-
-            <div className="money-visual">
-              <div className="money-label">ESTIMATED BRAND DEAL VALUE</div>
-              <div className="money-value"><span>$</span>6,450</div>
-              <div className="money-sub">per sponsored integration</div>
-              <div className="money-tiers">
-                <div><small>Story mention</small><strong>$1,290</strong></div>
-                <div className="active"><small>Dedicated video</small><strong>$6,450</strong></div>
-                <div><small>Series deal</small><strong>$19,350</strong></div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="workflow" className="section-shell workflow-section">
-          <div className="section-intro center">
-            <div className="section-tag">HOW IT WORKS</div>
-            <h2>From channel connection to creator decisions in minutes.</h2>
-          </div>
-
-          <div className="workflow-grid">
-            {[
-              ['01', 'Create your workspace', 'Login, initialize your creator space and keep your analytics isolated to your account.'],
-              ['02', 'Connect your source', 'Connect a YouTube channel ID and sync your latest channel performance.'],
-              ['03', 'Explore intelligence', 'Move from performance to audience AI and monetization without changing tools.'],
-              ['04', 'Act on the signal', 'Use the insights to guide content direction, audience understanding and commercial conversations.'],
-            ].map(([n, title, text]) => (
-              <div className="workflow-step" key={n}>
-                <div className="workflow-number">{n}</div>
-                <h3>{title}</h3>
-                <p>{text}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="final-cta-section">
-          <div className="final-cta-card">
-            <div className="cta-spark"><Icon.Spark size={21} /></div>
-            <div>
-              <div className="section-tag red">CREATOR HQ</div>
-              <h2>Stop guessing. Start creating with context.</h2>
-              <p>Your next growth decision should begin with the data already inside your content.</p>
-            </div>
-            <button onClick={onGetStarted}>Enter SocialDash <Icon.ArrowUpRight size={17} /></button>
-          </div>
-        </section>
+        <StudioTour item={item} select={setItem} onGetStarted={onGetStarted} />
       </main>
 
       <footer className="public-footer">
         <div className="public-footer-inner">
           <AppLogo compact />
-          <span>Creator intelligence, all in one place.</span>
-          <span>© {new Date().getFullYear()} SocialDash</span>
+          <span>Your YouTube creator studio.</span>
+          <span className="studio-copyright">© 2026 SocialDash. All rights reserved.</span>
         </div>
       </footer>
     </div>
   );
 }
-
 
 function friendlyAuthError(error, mode = 'login') {
   const code = error?.code || '';
@@ -671,17 +868,20 @@ function friendlyAuthError(error, mode = 'login') {
   }
 
   if (code === 'auth/invalid-email') return 'Please enter a valid email address.';
-  if (code === 'auth/email-already-in-use') return 'An account with this email already exists. Try logging in instead.';
+  if (code === 'auth/email-already-in-use')
+    return 'An account with this email already exists. Try logging in instead.';
   if (code === 'auth/weak-password') return 'Your password is too weak. Use at least 6 characters.';
-  if (code === 'auth/too-many-requests') return 'Too many attempts. Please wait a moment and try again.';
-  if (code === 'auth/network-request-failed') return 'Network error. Check your internet connection and try again.';
+  if (code === 'auth/too-many-requests')
+    return 'Too many attempts. Please wait a moment and try again.';
+  if (code === 'auth/network-request-failed')
+    return 'Network error. Check your internet connection and try again.';
 
   return mode === 'signup'
     ? 'We could not create your account. Please try again.'
     : 'We could not sign you in. Please check your details and try again.';
 }
 
-function AuthPage({ isRegistering, setIsRegistering, onSuccess }) {
+function AuthPage({ isRegistering, setIsRegistering, onSuccess, onBack }) {
   const { login, signup, resetPassword } = useUserAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -735,9 +935,10 @@ function AuthPage({ isRegistering, setIsRegistering, onSuccess }) {
       toast.success('Password reset email sent.');
       setForgotMode(false);
     } catch (error) {
-      const message = error?.code === 'auth/user-not-found'
-        ? 'No account was found with this email address.'
-        : friendlyAuthError(error, 'login');
+      const message =
+        error?.code === 'auth/user-not-found'
+          ? 'No account was found with this email address.'
+          : friendlyAuthError(error, 'login');
       toast.error(message);
     } finally {
       setBusy(false);
@@ -747,48 +948,35 @@ function AuthPage({ isRegistering, setIsRegistering, onSuccess }) {
   return (
     <div className="auth-page">
       <BackgroundFX />
-      <div className="auth-shell">
-        <div className="auth-showcase">
-          <div className="auth-showcase-inner">
-            <button className="auth-logo-button" onClick={() => window.location.reload()}><AppLogo /></button>
-            <div className="auth-showcase-copy">
-              <div className="hero-badge"><span className="badge-pulse" /> PRIVATE CREATOR WORKSPACE</div>
-              <h1>Make every upload more intentional.</h1>
-              <p>
-                Your analytics, audience intelligence and monetization tools
-                stay together in one focused command center.
-              </p>
-              <div className="auth-benefits">
-                <div><span><Icon.Check size={13} /></span>Live creator analytics</div>
-                <div><span><Icon.Check size={13} /></span>NLP-powered audience insights</div>
-                <div><span><Icon.Check size={13} /></span>Data-backed sponsorship estimates</div>
-              </div>
-            </div>
-            <div className="auth-mini-card">
-              <div className="auth-mini-top"><span><Icon.Zap size={14} /> LIVE SIGNAL</span><b>+8.7%</b></div>
-              <div className="auth-mini-value">4.82M</div>
-              <div className="auth-mini-label">Global video views</div>
-              <div className="auth-mini-bars">
-                {[26, 41, 39, 57, 48, 71, 68, 88, 76, 96].map((h, i) => <i key={i} style={{ height: `${h}%` }} />)}
-              </div>
+      <StudioWaves />
+      <div className="signin-wrap">
+        <div className="auth-card signin-panel">
+          <div className="signin-brand">
+            <button
+              type="button"
+              className="auth-logo-button"
+              onClick={onBack}
+              aria-label="SocialDash home"
+            >
+              <AppLogo />
+            </button>
+            <div aria-hidden="true" className="signin-wave">
+              {[6, 11, 17, 9, 14, 23, 29, 21, 13, 18, 24, 10, 15, 8, 4].map((n, i) => (
+                <i key={i} style={{ height: n, animationDelay: -i * 0.115 + 's' }} />
+              ))}
             </div>
           </div>
-        </div>
-
-        <div className="auth-panel-wrap">
-          <div className="auth-card">
-            <div className="auth-card-top">
-              <div className="auth-card-eyebrow">{forgotMode ? 'ACCOUNT RECOVERY' : isRegistering ? 'NEW WORKSPACE' : 'WELCOME BACK'}</div>
-              <div className="auth-secure"><Icon.Lock size={13} /> Secure access</div>
-            </div>
-
+          <div
+            className="signin-stage"
+            key={forgotMode ? 'reset' : isRegistering ? 'register' : 'login'}
+          >
             {!forgotMode ? (
               <>
-                <h2>{isRegistering ? 'Create your creator workspace.' : 'Welcome back to SocialDash.'}</h2>
+                <h2>{isRegistering ? 'Create your account' : 'Welcome back'}</h2>
                 <p className="auth-card-copy">
                   {isRegistering
-                    ? 'Start with your email and create a private command center for your content.'
-                    : 'Login to continue to your analytics and creator intelligence dashboard.'}
+                    ? 'Use your email to set up your studio.'
+                    : 'Sign in to your creator studio.'}
                 </p>
 
                 <form onSubmit={submit} className="auth-form">
@@ -796,7 +984,7 @@ function AuthPage({ isRegistering, setIsRegistering, onSuccess }) {
                     <span>Email address</span>
                     <input
                       value={email}
-                      onChange={e => setEmail(e.target.value)}
+                      onChange={(e) => setEmail(e.target.value)}
                       type="email"
                       autoComplete="email"
                       placeholder="you@creator.com"
@@ -808,12 +996,16 @@ function AuthPage({ isRegistering, setIsRegistering, onSuccess }) {
                     <div className="auth-password">
                       <input
                         value={password}
-                        onChange={e => setPassword(e.target.value)}
+                        onChange={(e) => setPassword(e.target.value)}
                         type={showPassword ? 'text' : 'password'}
                         autoComplete={isRegistering ? 'new-password' : 'current-password'}
-                        placeholder="Enter your password"
+                        placeholder={isRegistering ? 'At least 6 characters' : 'Enter your password'}
                       />
-                      <button type="button" onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? 'Hide password' : 'Show password'}>
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((v) => !v)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      >
                         {showPassword ? <Icon.EyeOff /> : <Icon.EyeOn />}
                       </button>
                     </div>
@@ -821,35 +1013,58 @@ function AuthPage({ isRegistering, setIsRegistering, onSuccess }) {
 
                   {!isRegistering && (
                     <div className="auth-row-end">
-                      <button type="button" className="auth-link" onClick={() => setForgotMode(true)}>Forgot password?</button>
+                      <button
+                        type="button"
+                        className="auth-link"
+                        disabled={busy}
+                        onClick={() => {
+                          setPassword('');
+                          setShowPassword(false);
+                          setForgotMode(true);
+                        }}
+                      >
+                        Forgot password?
+                      </button>
                     </div>
                   )}
 
                   <button className="auth-submit" type="submit" disabled={busy}>
                     {busy ? <span className="button-spinner" /> : null}
-                    {busy ? 'Please wait…' : isRegistering ? 'Create Workspace' : 'Login to SocialDash'}
+                    {busy ? 'Please wait…' : isRegistering ? 'Create account' : 'Sign in'}
                     {!busy && <Icon.ArrowRight size={17} />}
                   </button>
                 </form>
 
-                <div className="auth-divider"><span>or</span></div>
-
-                <button className="auth-back-button" onClick={() => setIsRegistering(v => !v)}>
+                <button
+                  className="auth-back-button"
+                  disabled={busy}
+                  onClick={() => {
+                    setShowPassword(false);
+                    setPassword('');
+                    setIsRegistering((v) => !v);
+                  }}
+                >
                   {isRegistering ? 'Already have an account? ' : 'New to SocialDash? '}
                   <strong>{isRegistering ? 'Login' : 'Create an account'}</strong>
                 </button>
               </>
             ) : (
               <>
-                <h2>Reset your password.</h2>
-                <p className="auth-card-copy">Enter the email linked to your SocialDash account and we'll send you a reset link.</p>
+                <h2>Reset your password</h2>
+                <p className="auth-card-copy">Enter your email to get a reset link.</p>
 
-                <form onSubmit={(e) => { e.preventDefault(); sendReset(); }} className="auth-form">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    sendReset();
+                  }}
+                  className="auth-form"
+                >
                   <label>
                     <span>Email address</span>
                     <input
                       value={email}
-                      onChange={e => setEmail(e.target.value)}
+                      onChange={(e) => setEmail(e.target.value)}
                       type="email"
                       autoComplete="email"
                       placeholder="you@creator.com"
@@ -863,18 +1078,20 @@ function AuthPage({ isRegistering, setIsRegistering, onSuccess }) {
                   </button>
                 </form>
 
-                <button className="auth-back-button" onClick={() => setForgotMode(false)}>
+                <button
+                  className="auth-back-button"
+                  disabled={busy}
+                  onClick={() => setForgotMode(false)}
+                >
                   Back to <strong>Login</strong>
                 </button>
               </>
             )}
-
-            <div className="auth-footnote">
-              <span className="online-dot" />
-              SocialDash services available
-            </div>
           </div>
         </div>
+        <button className="signin-home" type="button" onClick={onBack}>
+          <Icon.ArrowRight size={15} /> Back to website
+        </button>
       </div>
     </div>
   );
@@ -884,33 +1101,15 @@ function AuthPage({ isRegistering, setIsRegistering, onSuccess }) {
 /*                              DASHBOARD UTILS                               */
 /* -------------------------------------------------------------------------- */
 
-function ProgressBar({ value, max, color = '#ff2d1b', label, sublabel }) {
-  const pct = Math.max(0, Math.min(100, Math.round(((value || 0) / Math.max(max || 1, 1)) * 100)));
-  return (
-    <div className="progress-wrap">
-      <div className="progress-label"><span>{label}</span><b>{sublabel}</b></div>
-      <div className="progress-track"><div style={{ width: `${pct}%`, background: color }} /></div>
-    </div>
-  );
-}
-
-function StatCard({ icon, label, value, delta, deltaLabel, color, delay = 0 }) {
-  return (
-    <div className="dash-stat-card glass-card" style={{ '--delay': `${delay}ms` }}>
-      <div className="dash-stat-top">
-        <div className="dash-stat-icon" style={{ background: `${color}18`, color, borderColor: `${color}38` }}>{icon}</div>
-        <div className="dash-stat-delta"><span>↑</span> {delta}%</div>
-      </div>
-      <div className="dash-stat-value"><AnimatedNumber value={value} /></div>
-      <div className="dash-stat-label">{label}</div>
-      <div className="dash-stat-footer">{deltaLabel}</div>
-    </div>
-  );
-}
-
 function NavItem({ icon, label, active, onClick, collapsed }) {
   return (
-    <button className={`dash-nav-item ${active ? 'active' : ''}`} onClick={onClick} title={collapsed ? label : undefined}>
+    <button
+      className={`dash-nav-item ${active ? 'active' : ''}`}
+      onClick={onClick}
+      aria-label={label}
+      aria-current={active ? 'page' : undefined}
+      title={label}
+    >
       <span className="dash-nav-icon">{icon}</span>
       {!collapsed && <span>{label}</span>}
       {active && <span className="dash-nav-indicator" />}
@@ -918,40 +1117,44 @@ function NavItem({ icon, label, active, onClick, collapsed }) {
   );
 }
 
-const CHART_DEFAULTS = {
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: { display: false },
-    tooltip: {
-      backgroundColor: 'rgba(10,10,14,0.95)',
-      borderColor: 'rgba(255,255,255,0.1)',
-      borderWidth: 1,
-      padding: 10,
-      titleColor: '#f4f4f5',
-      bodyColor: '#a1a1aa',
-      cornerRadius: 10
-    }
-  },
-  scales: {
-    x: { grid: { color: 'rgba(255,255,255,0.04)', drawBorder: false }, ticks: { color: '#52525b', font: { size: 10 } } },
-    y: { grid: { color: 'rgba(255,255,255,0.04)', drawBorder: false }, ticks: { color: '#52525b', font: { size: 10 } } }
-  }
-};
-
 const TABS = [
   { id: 'dashboard', label: 'Overview', icon: <Icon.Grid /> },
   { id: 'nlp', label: 'Audience AI', icon: <Icon.Brain /> },
-  { id: 'revenue', label: 'Monetization', icon: <Icon.Dollar /> }
+  { id: 'revenue', label: 'Monetization', icon: <Icon.Dollar /> },
 ];
 
 /* -------------------------------------------------------------------------- */
 /*                                 APP ROOT                                   */
 /* -------------------------------------------------------------------------- */
 
+const API_URL = import.meta.env.VITE_API_URL?.trim();
+
+async function request(route, id, signal) {
+  if (!API_URL) {
+    throw Error('Missing API URL');
+  }
+
+  const url = API_URL.replace(/\/$/, '') + '/api/' + route + '/' + encodeURIComponent(id);
+
+  const response = await fetch(url, {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]),
+  });
+
+  if (!response.ok) {
+    throw Error('HTTP ' + response.status);
+  }
+
+  const data = await response.json();
+
+  if (data?.error) {
+    throw Error(data.error);
+  }
+
+  return data;
+}
+
 export default function App() {
-  const { user, login, signup, logout, resetPassword } = useUserAuth();
-  const API_URL = import.meta.env.VITE_API_URL;
+  const { user, logout } = useUserAuth();
 
   const [showLanding, setShowLanding] = useState(true);
   const [isRegistering, setIsRegistering] = useState(false);
@@ -970,53 +1173,76 @@ export default function App() {
   const [history, setHistory] = useState([]);
   const [nlp, setNlp] = useState(null);
   const authWasReady = useRef(false);
-  const sentimentDistribution = nlp?.sentiment?.distribution || {};
+  const [paused, setPaused] = useState(false);
+  const [syncing, setSyncing] = useState(false);
 
-  const sentimentLabels = {
-    positive: 'Mostly Positive',
-    neutral: 'Mostly Neutral',
-    negative: 'Mostly Negative'
-  };
+  const [problem, setProblem] = useState('');
 
-  const dominantSentiment = Object.entries(sentimentDistribution)
-    .sort((a, b) => Number(b[1] || 0) - Number(a[1] || 0))[0]?.[0] || 'neutral';
+  const [analysisAttempt, retryAnalysis] = React.useReducer((n) => n + 1, 0);
+  const [analysisError, setAnalysisError] = useState('');
+
+  const [revision, refresh] = React.useReducer((n) => n + 1, 0);
+
+  const uid = user?.uid;
 
   useEffect(() => {
-    if (user) {
-      authWasReady.current = true;
-      setShowLanding(false);
-      setIsLoading(true);
-      setWorkspace(null);
-      setChannelId('');
-      setStats(null);
-      setHistory([]);
-      setNlp(null);
-      setTab('dashboard');
+    let active = true;
 
-      getDoc(doc(db, 'users', user.uid, 'profile', 'youtube'))
-        .then(async snap => {
-          if (snap.exists() && snap.data().accountId) {
-            const id = snap.data().accountId;
-            setChannelId(id);
-            setWorkspace('youtube');
-            await fetchApiData(id);
-          } else {
-            setIsLoading(false);
-          }
-        })
-        .catch(() => setIsLoading(false));
-    } else {
-      setWorkspace(null);
-      setChannelId('');
-      setStats(null);
-      setHistory([]);
-      setNlp(null);
-      setIsLoading(false);
-      if (authWasReady.current) setShowLanding(false);
+    setWorkspace(null);
+    setPaused(false);
+    setSyncing(false);
+    setAnalysisError('');
+    setProblem('');
+    setChannelId('');
+    setStats(null);
+    setHistory([]);
+    setNlp(null);
+    setTab('dashboard');
+    setTempId('');
+    setIsSettingsOpen(false);
+    setIsLoading(false);
+
+    if (!uid) {
+      if (authWasReady.current) {
+        setShowLanding(false);
+      }
+
+      return;
     }
-  }, [user]);
+
+    authWasReady.current = true;
+
+    setShowLanding(false);
+    setLoadingMsg('Opening your studio…');
+    setIsLoading(true);
+
+    getDoc(doc(db, 'users', uid, 'profile', 'youtube'))
+      .then((snap) => {
+        if (!active) return;
+
+        const id = snap.data()?.accountId;
+
+        if (id) {
+          setChannelId(id);
+          setWorkspace('youtube');
+        }
+      })
+      .catch(() => {
+        if (active) {
+          toast.error('Could not read your saved channel. Select YouTube to retry.');
+        }
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [uid]);
 
   const openAuth = (register = false) => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
     setIsRegistering(register);
     setShowLanding(false);
   };
@@ -1026,189 +1252,148 @@ export default function App() {
     setShowLanding(true);
   };
 
-const fetchApiData = async (id) => {
-  if (!id || !API_URL) {
-    toast.error('Backend API URL is missing.');
-    setIsLoading(false);
-    return;
-  }
+  // Only one polling cycle may run at a time. Keep the previous cards visible during checks.
+  const manualCheck = useRef(null);
+  const pauseRef = useRef(false);
+  const scheduleRef = useRef(null);
+  useEffect(() => {
+    pauseRef.current = paused;
+    scheduleRef.current?.();
+  }, [paused]);
+  useEffect(() => {
+    if (!uid || !workspace || !channelId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let timer,
+      busy = false,
+      lastCheck = 0,
+      previousCount,
+      historyLoaded = false;
+    const interval = 60000;
 
-  const MAX_ATTEMPTS = 3;
-  const REQUEST_TIMEOUT = 30000;
-  const RETRY_DELAY = 3000;
+    function schedule() {
+      clearTimeout(timer);
+      if (signal.aborted || pauseRef.current || document.hidden || busy) return;
+      timer = setTimeout(() => sync(false), Math.max(0, interval - (Date.now() - lastCheck)));
+    }
 
-  const sleep = (ms) =>
-    new Promise((resolve) => setTimeout(resolve, ms));
-
-  const fetchWithRetry = async (url, label) => {
-    let lastError = null;
-
-    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-      const controller = new AbortController();
-
-      const timeout = setTimeout(() => {
-        controller.abort();
-      }, REQUEST_TIMEOUT);
-
+    async function sync(manual) {
+      if (busy || signal.aborted || (!manual && (pauseRef.current || document.hidden))) return;
+      clearTimeout(timer);
+      busy = true;
+      lastCheck = Date.now();
+      setSyncing(true);
       try {
-        setLoadingMsg(
-          attempt === 1
-            ? 'Connecting to SocialDash services…'
-            : `Reconnecting to SocialDash services… (${attempt}/${MAX_ATTEMPTS})`
-        );
-
-        const response = await fetch(url, {
-          signal: controller.signal,
-        });
-
-        clearTimeout(timeout);
-
-        if (!response.ok) {
-          throw new Error(
-            `${label} request failed with status ${response.status}`
-          );
+        const data = await request('youtube', channelId, signal);
+        if (signal.aborted) return;
+        setStats({ ...data, checked_at: data.checked_at || new Date().toISOString() });
+        setProblem('');
+        if (manual || !historyLoaded || previousCount !== data.subscribers) {
+          try {
+            const rows = await request('history', channelId, signal);
+            if (signal.aborted) return;
+            if (Array.isArray(rows)) {
+              setHistory(rows);
+              historyLoaded = rows.length > 0;
+            }
+          } catch {
+            historyLoaded = false;
+            if (!signal.aborted) setProblem('Could not update subscriber history.');
+          }
         }
-
-        return response;
-
+        previousCount = data.subscribers;
       } catch (error) {
-        clearTimeout(timeout);
-        lastError = error;
-
-        console.warn(
-          `${label} attempt ${attempt} failed:`,
-          error
-        );
-
-        if (attempt < MAX_ATTEMPTS) {
-          setLoadingMsg(
-            'The server is waking up. Please stay on this page…'
+        if (!signal.aborted)
+          setProblem(
+            !API_URL
+              ? 'Set VITE_API_URL in your frontend environment.'
+              : error.message === 'Channel not found'
+                ? 'Check the channel ID in Configuration.'
+                : 'Channel sync failed. Check your connection or the API configuration.',
           );
-
-          await sleep(RETRY_DELAY);
+      } finally {
+        busy = false;
+        if (!signal.aborted) {
+          setSyncing(false);
+          lastCheck = Date.now();
+          schedule();
         }
       }
     }
+    manualCheck.current = () => sync(true);
+    scheduleRef.current = schedule;
+    // Defer a tick so React development StrictMode can cancel the first mount.
+    timer = setTimeout(() => sync(true), 0);
+    document.addEventListener('visibilitychange', schedule);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+      manualCheck.current = null;
+      scheduleRef.current = null;
+      document.removeEventListener('visibilitychange', schedule);
+    };
+  }, [uid, workspace, channelId, revision]);
 
-    throw lastError;
-  };
-
-  try {
-    setIsLoading(true);
-
-    // -------------------------------------------------------------
-    // 1. CHANNEL STATISTICS
-    // -------------------------------------------------------------
-    setLoadingMsg('Connecting to SocialDash services…');
-
-    const res = await fetchWithRetry(
-      `${API_URL}/api/youtube/${encodeURIComponent(id)}`,
-      'Channel statistics'
-    );
-
-    const data = await res.json();
-
-    if (data?.error) {
-      throw new Error(data.error);
+  const uploads = stats?.uploads_id;
+  const [analysisBusy, setAnalysisBusy] = useState(false);
+  useEffect(() => {
+    if (!uid || !workspace || !uploads || tab !== 'nlp') {
+      setAnalysisBusy(false);
+      return;
     }
-
-    setStats(data);
-
-    // -------------------------------------------------------------
-    // 2. HISTORICAL DATA
-    // -------------------------------------------------------------
-    setLoadingMsg('Fetching historical trajectory…');
-
-    try {
-      const histRes = await fetchWithRetry(
-        `${API_URL}/api/history/${encodeURIComponent(id)}`,
-        'Historical data'
-      );
-
-      const histData = await histRes.json();
-
-      setHistory(
-        Array.isArray(histData)
-          ? histData
-          : []
-      );
-
-    } catch (error) {
-      console.warn(
-        'History fetch failed:',
-        error
-      );
-
-      // Historical data is optional.
-      setHistory([]);
+    const controller = new AbortController();
+    const { signal } = controller;
+    let timer,
+      busy = false,
+      due = 0;
+    function check() {
+      clearTimeout(timer);
+      if (!signal.aborted && !document.hidden && !busy)
+        timer = setTimeout(load, Math.max(0, due - Date.now()));
     }
-
-    // -------------------------------------------------------------
-    // 3. AUDIENCE INTELLIGENCE
-    // -------------------------------------------------------------
-    if (data?.uploads_id) {
-      setLoadingMsg(
-        'Running audience intelligence…'
-      );
-
+    async function load() {
+      if (document.hidden || signal.aborted || busy) return;
+      busy = true;
+      setAnalysisError('');
+      setAnalysisBusy(true);
       try {
-        const nlpRes = await fetchWithRetry(
-          `${API_URL}/api/nlp/${encodeURIComponent(data.uploads_id)}`,
-          'Audience intelligence'
-        );
-
-        const nlpData = await nlpRes.json();
-
-        setNlp(
-          nlpData?.error
-            ? null
-            : nlpData
-        );
-
-      } catch (error) {
-        console.warn(
-          'NLP fetch failed:',
-          error
-        );
-
-        // NLP is optional too.
-        setNlp(null);
+        const data = await request('nlp', uploads, signal);
+        if (signal.aborted) return;
+        if (!data || !('latest' in data) || !Array.isArray(data.top)) throw new Error('outdated');
+        setNlp({ ...data, top: data.top.slice(0, 3), uploads });
+      } catch (err) {
+        if (!signal.aborted)
+          setAnalysisError(
+            err.message === 'outdated'
+              ? 'Update the Audience AI endpoint on the server.'
+              : 'Could not fetch audience data.',
+          );
+      } finally {
+        if (!signal.aborted) {
+          setAnalysisBusy(false);
+          busy = false;
+          due = Date.now() + 600000;
+          check();
+        }
       }
-
-    } else {
-      setNlp(null);
     }
+    check();
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [uid, workspace, tab, uploads, analysisAttempt]);
 
-    // -------------------------------------------------------------
-    // SUCCESS
-    // -------------------------------------------------------------
-    setLoadingMsg('');
-    setIsLoading(false);
-
-  } catch (error) {
-    console.error(
-      'Final SocialDash API sync error:',
-      error
-    );
-
-    if (error?.name === 'AbortError') {
-      toast.error(
-        'SocialDash services are taking longer than expected. Please try again in a moment.'
-      );
-    } else {
-      toast.error(
-        'We could not load your SocialDash workspace right now. Please try again.'
-      );
-    }
-
-    setLoadingMsg('');
-    setIsLoading(false);
+  function checkNow() {
+    manualCheck.current?.();
+    if (tab === 'nlp') retryAnalysis();
   }
-};
 
   const selectWorkspace = async (platform) => {
     if (platform !== 'youtube') {
-      toast('Meta integrations is Coming Soon.', { icon: '🔒' });
+      toast('Meta integrations are coming soon.', { icon: '🔒' });
       return;
     }
 
@@ -1219,9 +1404,14 @@ const fetchApiData = async (id) => {
 
       if (snap.exists() && snap.data().accountId) {
         const id = snap.data().accountId;
+        setStats(null);
+        setHistory([]);
+        setNlp(null);
+        setTab('dashboard');
         setChannelId(id);
         setWorkspace('youtube');
-        await fetchApiData(id);
+
+        setIsLoading(false);
       } else {
         setIsLoading(false);
         setIsSettingsOpen(true);
@@ -1232,115 +1422,49 @@ const fetchApiData = async (id) => {
     }
   };
 
- const connectChannel = async () => {
-  const id = tempId.trim();
+  const connectChannel = async () => {
+    const id = tempId.trim();
 
-  if (!id) {
-    toast.error('Enter a valid YouTube channel ID.');
-    return;
-  }
+    if (!/^UC[\w-]{22}$/.test(id)) {
+      toast.error('Enter the 24-character channel ID starting with UC.');
+      return;
+    }
 
-  if (!user?.uid) {
-    toast.error('Please log in again.');
-    return;
-  }
+    if (!user?.uid) {
+      toast.error('Please log in again.');
+      return;
+    }
 
-  try {
-    setIsLoading(true);
-    setLoadingMsg('Saving creator source…');
+    try {
+      setIsLoading(true);
+      setLoadingMsg('Saving creator source…');
 
-    // Save the channel ID to Firebase
-    await setDoc(
-      doc(db, 'users', user.uid, 'profile', 'youtube'),
-      { accountId: id },
-      { merge: true }
-    );
+      // Save the channel ID to Firebase
+      await setDoc(
+        doc(db, 'users', user.uid, 'profile', 'youtube'),
+        { accountId: id },
+        { merge: true },
+      );
 
-    // Update UI immediately
-    setChannelId(id);
-    setIsSettingsOpen(false);
-    setWorkspace('youtube');
+      // Update UI immediately
+      setChannelId(id);
+      setIsSettingsOpen(false);
+      setWorkspace('youtube');
 
-    // Fetch backend data
-    await fetchApiData(id);
+      setStats(null);
+      setHistory([]);
+      setNlp(null);
+      setTab('dashboard');
+      setIsLoading(false);
+      refresh();
+    } catch (error) {
+      console.error('Connect channel error:', error);
 
-  } catch (error) {
-    console.error('Connect channel error:', error);
+      toast.error(error?.message || 'Unable to connect your YouTube channel.');
 
-    toast.error(
-      error?.message || 'Unable to connect your YouTube channel.'
-    );
-
-    setIsLoading(false);
-  }
-};
-  const velocityChart = useMemo(() => ({
-    labels: history.map(h => new Date(h.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })),
-    datasets: [{
-      label: 'Subscribers',
-      data: history.map(h => h.subscribers),
-      borderColor: '#ff2d1b',
-      fill: true,
-      tension: 0.42,
-      borderWidth: 2.4,
-      pointRadius: 0,
-      backgroundColor: (ctx) => {
-        const canvas = ctx.chart?.ctx;
-        if (!canvas) return 'rgba(255,45,27,0.18)';
-        const gradient = canvas.createLinearGradient(0, 0, 0, 300);
-        gradient.addColorStop(0, 'rgba(255,45,27,0.25)');
-        gradient.addColorStop(1, 'rgba(255,45,27,0)');
-        return gradient;
-      }
-    }]
-  }), [history]);
-
-  const weeklyBarChart = useMemo(() => {
-    const base = history.length ? Number(history[history.length - 1].subscribers || 1000) : 1000;
-    const values = [0.1, 0.12, 0.11, 0.15, 0.14, 0.18, 0.2].map(v => Math.max(1, Math.round(base * v)));
-    return {
-      labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
-      datasets: [{
-        label: 'New subscribers',
-        data: values,
-        backgroundColor: values.map((_, i) => i === values.length - 1 ? '#ff2d1b' : 'rgba(255,255,255,0.08)'),
-        borderColor: values.map((_, i) => i === values.length - 1 ? '#ff2d1b' : 'rgba(255,255,255,0.12)'),
-        borderWidth: 1,
-        borderRadius: 8
-      }]
-    };
-  }, [history]);
-
-  const sentimentChart = useMemo(() => {
-    if (!nlp?.sentiment?.distribution) return null;
-    return {
-      labels: ['Positive', 'Neutral', 'Negative'],
-      datasets: [{
-        data: [
-          nlp.sentiment.distribution.positive,
-          nlp.sentiment.distribution.neutral,
-          nlp.sentiment.distribution.negative
-        ],
-        backgroundColor: ['rgba(16,185,129,0.85)', 'rgba(59,130,246,0.85)', 'rgba(239,68,68,0.85)'],
-        borderWidth: 0,
-        hoverOffset: 8
-      }]
-    };
-  }, [nlp]);
-
-  const radarChart = useMemo(() => ({
-    labels: ['Engagement', 'Retention', 'CTR', 'Sentiment', 'Growth', 'Reach'],
-    datasets: [{
-      label: 'Health',
-      data: [82, 71, 65, (nlp?.sentiment?.distribution?.positive || 50) + 20, 88, 79],
-      backgroundColor: 'rgba(255,45,27,0.08)',
-      borderColor: '#ff2d1b',
-      borderWidth: 2,
-      pointBackgroundColor: '#ff2d1b',
-      pointRadius: 3
-    }]
-  }), [nlp]);
-
+      setIsLoading(false);
+    }
+  };
   /* Public entry point */
   if (!user && showLanding) {
     return (
@@ -1359,16 +1483,8 @@ const fetchApiData = async (id) => {
           isRegistering={isRegistering}
           setIsRegistering={setIsRegistering}
           onSuccess={() => setShowLanding(false)}
+          onBack={returnToLanding}
         />
-        <button
-          className="auth-floating-back"
-          onClick={returnToLanding}
-          type="button"
-          aria-label="Back to website"
-        >
-          <span className="auth-back-arrow">←</span>
-          <span>Back to website</span>
-        </button>
         <Toaster position="top-center" />
       </>
     );
@@ -1380,10 +1496,12 @@ const fetchApiData = async (id) => {
       <div className="dashboard-loading fullscreen-loading">
         <BackgroundFX />
         <div className="loading-card glass-card">
-          <div className="loading-logo"><AppLogo /></div>
+          <div className="loading-logo">
+            <AppLogo />
+          </div>
           <div className="loading-spinner" />
           <h2>{loadingMsg || 'Preparing your creator workspace…'}</h2>
-          <p>Syncing your latest SocialDash intelligence.</p>
+          <p>Checking your channel connection.</p>
         </div>
         <Toaster position="top-center" />
       </div>
@@ -1397,48 +1515,69 @@ const fetchApiData = async (id) => {
         <BackgroundFX />
         <div className="workspace-topbar">
           <AppLogo />
-          <button className="dashboard-logout" onClick={logout}><Icon.LogOut size={15} /> Logout</button>
+          <button className="dashboard-logout" onClick={logout}>
+            <Icon.LogOut size={15} /> Logout
+          </button>
         </div>
 
         <div className="workspace-center">
           <div className="workspace-kicker">CREATOR WORKSPACE</div>
           <h1>Select a connected source.</h1>
-          <p>Start with YouTube today. Meta integrations remain locked behind Pro.</p>
+          <p>Connect YouTube to get started. Facebook and Instagram are coming soon.</p>
 
           <div className="workspace-grid">
             <button className="workspace-card active" onClick={() => selectWorkspace('youtube')}>
-              <div className="workspace-card-icon youtube"><Icon.Youtube size={28} /></div>
+              <div className="workspace-card-icon youtube">
+                <Icon.Youtube size={28} />
+              </div>
               <h3>YouTube</h3>
               <p>Live API analytics, audience intelligence and monetization.</p>
               <span className="workspace-pill active">Connect source</span>
             </button>
 
             <button className="workspace-card locked" onClick={() => selectWorkspace('facebook')}>
-              <div className="workspace-card-icon facebook"><Icon.Facebook size={28} /></div>
+              <div className="workspace-card-icon facebook">
+                <Icon.Facebook size={28} />
+              </div>
               <h3>Meta Business</h3>
               <p>Pages, ads and audience metrics.</p>
-              <span className="workspace-pill"><Icon.Lock size={12} /> Coming Soon</span>
+              <span className="workspace-pill">
+                <Icon.Lock size={12} /> Coming Soon
+              </span>
             </button>
 
             <button className="workspace-card locked" onClick={() => selectWorkspace('instagram')}>
-              <div className="workspace-card-icon instagram"><Icon.Instagram size={28} /></div>
+              <div className="workspace-card-icon instagram">
+                <Icon.Instagram size={28} />
+              </div>
               <h3>Instagram</h3>
               <p>Creator account analytics and reach.</p>
-              <span className="workspace-pill"><Icon.Lock size={12} /> Coming Soon</span>
+              <span className="workspace-pill">
+                <Icon.Lock size={12} /> Coming Soon
+              </span>
             </button>
           </div>
         </div>
 
         {isSettingsOpen && (
           <div className="modal-veil" onClick={() => setIsSettingsOpen(false)}>
-            <div className="modal-panel glass-card" onClick={e => e.stopPropagation()}>
+            <div className="modal-panel glass-card" onClick={(e) => e.stopPropagation()}>
               <div className="modal-kicker">YOUTUBE CONNECTION</div>
               <h2>Connect your channel.</h2>
               <p>Paste the YouTube channel ID you want SocialDash to sync.</p>
-              <input className="modal-input" value={tempId} onChange={e => setTempId(e.target.value)} placeholder="UCxxxxxxxxxxxxxxxxxxxx" />
+              <input
+                className="modal-input"
+                value={tempId}
+                onChange={(e) => setTempId(e.target.value)}
+                placeholder="UCxxxxxxxxxxxxxxxxxxxx"
+              />
               <div className="modal-actions">
-                <button className="modal-cancel" onClick={() => setIsSettingsOpen(false)}>Cancel</button>
-                <button className="modal-confirm" onClick={connectChannel}>Connect channel <Icon.ArrowRight size={15} /></button>
+                <button className="modal-cancel" onClick={() => setIsSettingsOpen(false)}>
+                  Cancel
+                </button>
+                <button className="modal-confirm" onClick={connectChannel}>
+                  Connect channel <Icon.ArrowRight size={15} />
+                </button>
               </div>
             </div>
           </div>
@@ -1446,8 +1585,8 @@ const fetchApiData = async (id) => {
         <footer className="workspace-footer">
           <div className="workspace-footer-inner">
             <AppLogo compact />
-            <span>Creator intelligence, all in one place.</span>
-            <span>© {new Date().getFullYear()} SocialDash</span>
+            <span>Your YouTube creator studio.</span>
+            <span className="studio-copyright">© 2026 SocialDash. All rights reserved.</span>
           </div>
         </footer>
         <Toaster position="top-center" />
@@ -1456,8 +1595,6 @@ const fetchApiData = async (id) => {
   }
 
   /* Dashboard */
-  const milestone = Math.max(50000, Math.ceil((Number(stats?.subscribers || 0) + 1) / 50000) * 50000);
-
   return (
     <div className="dashboard-app">
       <aside className={`dashboard-sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
@@ -1465,7 +1602,7 @@ const fetchApiData = async (id) => {
           <AppLogo compact={sidebarCollapsed} />
           <button
             className="sidebar-collapse"
-            onClick={() => setSidebarCollapsed(v => !v)}
+            onClick={() => setSidebarCollapsed((v) => !v)}
             aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
@@ -1475,211 +1612,128 @@ const fetchApiData = async (id) => {
 
         {!sidebarCollapsed && stats && (
           <div className="connected-profile glass-card">
-            <img
-              src={`https://api.dicebear.com/7.x/shapes/svg?seed=${encodeURIComponent(stats.title || 'creator')}&backgroundColor=18181b`}
-              alt="Channel avatar"
-            />
+            {stats.avatar ? <img src={stats.avatar} alt="" /> : <Icon.Youtube size={28} />}
             <div>
               <strong>{stats.title}</strong>
-              <span><i /> Live synced</span>
+              <span>
+                <i /> YouTube
+              </span>
             </div>
           </div>
         )}
 
         <div className="dashboard-nav-section">
           {!sidebarCollapsed && <span>ANALYTICS</span>}
-          {TABS.map(item => (
+          {TABS.map((item) => (
             <NavItem
               key={item.id}
               icon={item.icon}
               label={item.label}
               active={tab === item.id}
               collapsed={sidebarCollapsed}
-              onClick={() => setTab(item.id)}
+              onClick={() => {
+                setTab(item.id);
+                if (window.innerWidth <= 900) window.scrollTo({ top: 0, behavior: 'instant' });
+              }}
             />
           ))}
         </div>
 
         <div className="dashboard-nav-section bottom">
           {!sidebarCollapsed && <span>SYSTEM</span>}
-          <NavItem icon={<Icon.Switch />} label="Switch workspace" collapsed={sidebarCollapsed} onClick={() => setWorkspace(null)} />
-          <NavItem icon={<Icon.Settings />} label="Configuration" collapsed={sidebarCollapsed} onClick={() => setIsSettingsOpen(true)} />
-          <NavItem icon={<Icon.LogOut />} label="Disconnect" collapsed={sidebarCollapsed} onClick={logout} />
+          <NavItem
+            icon={<Icon.Switch />}
+            label="Switch workspace"
+            collapsed={sidebarCollapsed}
+            onClick={() => {
+              setWorkspace(null);
+              setTempId('');
+            }}
+          />
+          <NavItem
+            icon={<Icon.Settings />}
+            label="Configuration"
+            collapsed={sidebarCollapsed}
+            onClick={() => {
+              setTempId(channelId);
+              setIsSettingsOpen(true);
+            }}
+          />
+          <NavItem
+            icon={<Icon.LogOut />}
+            label="Disconnect"
+            collapsed={sidebarCollapsed}
+            onClick={logout}
+          />
         </div>
       </aside>
 
       <main className="dashboard-main">
         <header className="dashboard-header">
           <div className="dashboard-header-title">
-            <div className="dashboard-breadcrumb">CREATOR HQ <Icon.ChevronRight /> {TABS.find(item => item.id === tab)?.label}</div>
+            <div className="dashboard-breadcrumb">
+              CREATOR HQ <Icon.ChevronRight /> {TABS.find((item) => item.id === tab)?.label}
+            </div>
             <h1>{stats?.title || 'Creator Workspace'}</h1>
           </div>
-          <button className="force-sync" onClick={() => fetchApiData(channelId)}><Icon.Zap size={15} /> Force sync</button>
+
+          <button
+            className="force-sync"
+            aria-label="Refresh channel"
+            disabled={syncing || (tab === 'nlp' && analysisBusy)}
+            onClick={checkNow}
+          >
+            <RefreshCw size={16} />
+
+            {syncing || (tab === 'nlp' && analysisBusy) ? 'Syncing…' : 'Refresh'}
+          </button>
         </header>
 
-        <div className="dashboard-content">
-          {tab === 'dashboard' && stats && (
-            <div className="dashboard-tab">
-              <div className="dashboard-stats-grid">
-                <StatCard icon={<Icon.Users />} label="Total subscribers" value={stats.subscribers} delta="3.2" deltaLabel="Live updates" color="#ff2d1b" delay={0} />
-                <StatCard icon={<Icon.Eye />} label="Global views" value={stats.views} delta="8.7" deltaLabel="Across the channel" color="#3b82f6" delay={60} />
-                <StatCard icon={<Icon.Video />} label="Published assets" value={stats.videos} delta="1.4" deltaLabel="API validated" color="#8b5cf6" delay={120} />
-                <StatCard icon={<Icon.Globe />} label="True omni reach" value={stats.true_reach} delta="5.1" deltaLabel="Projected audience" color="#10b981" delay={180} />
-              </div>
-
-              <div className="dashboard-chart-row">
-                <div className="dash-panel glass-card large">
-                  <div className="dash-panel-header">
-                    <div><strong>Live Velocity Stream</strong><span>Real-time subscriber trajectory</span></div>
-                    <div className="live-badge"><i /> LIVE</div>
-                  </div>
-                  <div className="dash-chart"><Line data={velocityChart} options={CHART_DEFAULTS} /></div>
-                </div>
-
-                <div className="dash-panel glass-card">
-                  <div className="dash-panel-header"><div><strong>Weekly Acquisition</strong><span>New subscribers trend</span></div></div>
-                  <div className="dash-chart"><Bar data={weeklyBarChart} options={CHART_DEFAULTS} /></div>
-                </div>
-              </div>
-
-              <div className="dashboard-bottom-row">
-                <div className="dash-panel glass-card">
-                  <div className="dash-panel-header"><div><strong>Channel Health</strong><span>Performance quality score</span></div><div className="health-number"><Icon.Star size={13} />82</div></div>
-                  <div className="radar-chart"><Radar data={radarChart} options={{ ...CHART_DEFAULTS, scales: { r: { ticks: { display: false }, grid: { color: 'rgba(255,255,255,0.07)' }, angleLines: { color: 'rgba(255,255,255,0.07)' }, pointLabels: { color: '#71717a', font: { size: 10 } }, suggestedMin: 0, suggestedMax: 100 } } }} /></div>
-                </div>
-
-                <div className="dash-panel glass-card milestone-panel">
-                  <span className="panel-eyebrow">GOAL MILESTONE</span>
-                  <h3>{milestone.toLocaleString()} subscribers</h3>
-                  <p>Build toward your next meaningful audience milestone.</p>
-                  <ProgressBar value={stats.subscribers} max={milestone} label="Progress" sublabel={`${((Number(stats.subscribers || 0) / milestone) * 100).toFixed(1)}%`} />
-                  <div className="milestone-foot"><span>Current</span><b>{Number(stats.subscribers || 0).toLocaleString()}</b></div>
-                </div>
-
-                {nlp && (
-                  <div className="dash-panel glass-card">
-                    <div className="dash-panel-header"><div><strong>Top Keywords</strong><span>Audience language</span></div></div>
-                    <div className="keyword-cloud">
-                      {(nlp.topKeywords || []).slice(0, 10).map(word => <span key={word}>{word}</span>)}
-                    </div>
-                    <div className="keyword-note"><Icon.Brain size={14} /> Powered by audience text analysis</div>
-                  </div>
-                )}
-              </div>
+        <React.Suspense
+          fallback={
+            <div className="dashboard-content" role="status">
+              Opening studio…
             </div>
-          )}
-
-          {tab === 'nlp' && nlp && (
-            <div className="nlp-dashboard">
-              <div className="dash-panel glass-card nlp-clusters">
-                <div className="dash-panel-header">
-                  <div>
-                    <strong>DBSCAN Topic Clusters</strong>
-                    <span>Scikit-learn clustering across {nlp.total_analyzed || 0} comments</span>
-                  </div>
-                  <span className="analysis-pill">{nlp.clusters?.length || 0} clusters</span>
-                </div>
-
-                <div className="cluster-stream">
-                  {(!nlp.clusters || nlp.clusters.length === 0) ? (
-                    <div className="empty-state">Insufficient comment data to form topic clusters.</div>
-                  ) : (
-                    nlp.clusters.map((cluster, index) => (
-                      <div className="cluster-item" key={`${cluster.cluster_id}-${index}`}>
-                        <div className="cluster-topline">
-                          <strong>#{String((cluster.cluster_id || index) + 1).padStart(2, '0')}</strong>
-                          <div className="cluster-progress"><span style={{ width: `${Math.min(100, (cluster.size / Math.max(nlp.clusters[0]?.size || 1, 1)) * 100)}%` }} /></div>
-                          <b>{Number(cluster.size || 0).toLocaleString()} matches</b>
-                        </div>
-                        <div className="cluster-tags">{(cluster.keywords || []).map(word => <span key={word}>{word}</span>)}</div>
-                        <blockquote>“{cluster.sample || 'Audience conversation cluster'}”</blockquote>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              <div className="dash-panel glass-card sentiment-panel">
-                <div className="dash-panel-header"><div><strong>VADER Sentiment</strong><span>Audience reaction distribution</span></div></div>
-                {sentimentChart ? (
-                  <>
-                    <div className="sentiment-chart-wrap">
-                      <Doughnut data={sentimentChart} options={{ ...CHART_DEFAULTS, cutout: '72%' }} />
-                    <div className="sentiment-center">
-                      <strong>
-                        {sentimentLabels[dominantSentiment]}
-                      </strong>
-                      <span>Audience tone</span>
-                    </div>
-                    </div>
-                    <div className="sentiment-list">
-                      {[
-                        ['Positive', '#10b981', nlp.sentiment.distribution.positive],
-                        ['Neutral', '#3b82f6', nlp.sentiment.distribution.neutral],
-                        ['Negative', '#ef4444', nlp.sentiment.distribution.negative]
-                      ].map(([label, color, amount]) => (
-                        <div className="sentiment-line" key={label}>
-                          <span><i style={{ background: color }} />{label}</span><div><span style={{ width: `${amount}%`, background: color }} /></div><b>{amount}%</b>
-                        </div>
-                      ))}
-                    </div>
-                  </>
-                ) : <div className="empty-state">Sentiment data is unavailable.</div>}
-              </div>
-            </div>
-          )}
-
-          {tab === 'revenue' && stats && (
-            <div className="revenue-dashboard">
-              <div className="dash-panel glass-card revenue-hero-panel">
-                <div className="revenue-glow" />
-                <div className="revenue-icon"><Icon.Dollar size={28} /></div>
-                <div className="panel-eyebrow green">MONETIZATION INTELLIGENCE</div>
-                <h2>Brand Deal Valuation</h2>
-                <p>Algorithmic pricing based on your historical median viewership.</p>
-                <div className="revenue-price"><span>$</span><AnimatedNumber value={stats.sponsorship_value} duration={1500} /></div>
-                <div className="revenue-note">estimated value per sponsored integration</div>
-
-                <div className="revenue-tiers">
-                  {[
-                    ['Story mention', Math.floor(Number(stats.sponsorship_value || 0) * 0.2)],
-                    ['Dedicated', Number(stats.sponsorship_value || 0)],
-                    ['Series deal', Number(stats.sponsorship_value || 0) * 3]
-                  ].map(([label, amount], index) => (
-                    <div className={index === 1 ? 'revenue-tier active' : 'revenue-tier'} key={label}>
-                      <small>{label}</small><strong>${amount.toLocaleString()}</strong>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="dash-panel glass-card revenue-breakdown">
-                <div className="dash-panel-header"><div><strong>Calculation Breakdown</strong><span>How the estimate is formed</span></div></div>
-                {[
-                  ['Average views per video', Math.round(Number(stats.views || 0) / Math.max(Number(stats.videos || 1), 1)).toLocaleString()],
-                  ['Industry CPM base', '$20.00'],
-                  ['Platform multiplier', '1.0x Standard'],
-                  ['Estimated value', `$${Number(stats.sponsorship_value || 0).toLocaleString()}`
-                  ]
-                ].map(([label, value], i) => (
-                  <div className="breakdown-row" key={label}><span>{label}</span><strong className={i === 3 ? 'green-text' : ''}>{value}</strong></div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+          }
+        >
+          <CreatorStudio
+            key={uid + ':' + channelId}
+            scope={uid + ':' + channelId}
+            stats={stats}
+            history={history}
+            tab={tab}
+            open={setTab}
+            paused={paused}
+            setPaused={setPaused}
+            data={nlp?.uploads === uploads && !analysisError ? nlp : null}
+            syncing={syncing}
+            problem={problem}
+            refresh={checkNow}
+            analysisError={analysisError}
+            retry={retryAnalysis}
+          />
+        </React.Suspense>
       </main>
 
       {isSettingsOpen && (
         <div className="modal-veil" onClick={() => setIsSettingsOpen(false)}>
-          <div className="modal-panel glass-card" onClick={e => e.stopPropagation()}>
+          <div className="modal-panel glass-card" onClick={(e) => e.stopPropagation()}>
             <div className="modal-kicker">CONFIGURATION</div>
             <h2>Update connected channel.</h2>
             <p>Change the YouTube channel ID used by this workspace.</p>
-            <input className="modal-input" value={tempId} onChange={e => setTempId(e.target.value)} placeholder="UCxxxxxxxxxxxxxxxxxxxx" />
+            <input
+              className="modal-input"
+              value={tempId}
+              onChange={(e) => setTempId(e.target.value)}
+              placeholder="UCxxxxxxxxxxxxxxxxxxxx"
+            />
             <div className="modal-actions">
-              <button className="modal-cancel" onClick={() => setIsSettingsOpen(false)}>Cancel</button>
-              <button className="modal-confirm" onClick={connectChannel}>Update connection <Icon.ArrowRight size={15} /></button>
+              <button className="modal-cancel" onClick={() => setIsSettingsOpen(false)}>
+                Cancel
+              </button>
+              <button className="modal-confirm" onClick={connectChannel}>
+                Update connection <Icon.ArrowRight size={15} />
+              </button>
             </div>
           </div>
         </div>
