@@ -1508,80 +1508,198 @@ export default function App() {
     );
   }
 
-  /* Workspace hub */
+ /* Workspace hub */
   if (!workspace) {
     return (
-      <div className="workspace-page">
+      <div className="workspace-page sd-workspace">
         <BackgroundFX />
-        <div className="workspace-topbar">
-          <AppLogo />
-          <button className="dashboard-logout" onClick={logout}>
-            <Icon.LogOut size={15} /> Logout
-          </button>
-        </div>
+        <StudioWaves />
+        <PointerDrift />
 
-        <div className="workspace-center">
-          <div className="workspace-kicker">CREATOR WORKSPACE</div>
-          <h1>Select a connected source.</h1>
-          <p>Connect YouTube to get started. Facebook and Instagram are coming soon.</p>
+        <header className="workspace-topbar">
+          <div className="workspace-topbar-inner">
+            <AppLogo />
+            <div className="sd-ws-user-actions">
+              {user?.email && (
+                <span className="sd-ws-user-pill" title={user.email}>
+                  <i />
+                  <span>{user.email}</span>
+                </span>
+              )}
+              <button type="button" className="dashboard-logout" onClick={logout}>
+                <Icon.LogOut size={15} /> Logout
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="workspace-center">
+          <div className="sd-ws-badge">
+            <span className="badge-pulse" />
+            STEP 1 · CREATOR WORKSPACE
+          </div>
+
+          <h1>
+            Connect your <span>creator studio.</span>
+          </h1>
+          <p>
+            Link your YouTube channel to unlock live analytics, Audience AI, and sponsorship
+            estimates. Instagram and Meta integrations are on the way.
+          </p>
 
           <div className="workspace-grid">
-            <button className="workspace-card active" onClick={() => selectWorkspace('youtube')}>
-              <div className="workspace-card-icon youtube">
-                <Icon.Youtube size={28} />
+            <button
+              type="button"
+              className="workspace-card active sd-ws-card-yt"
+              onClick={() => selectWorkspace('youtube')}
+            >
+              <div className="sd-ws-card-head">
+                <div className="workspace-card-icon youtube">
+                  <Icon.Youtube size={26} />
+                </div>
+                <span className="workspace-pill active">
+                  <i /> Ready to connect
+                </span>
               </div>
-              <h3>YouTube</h3>
-              <p>Live API analytics, audience intelligence and monetization.</p>
-              <span className="workspace-pill active">Connect source</span>
+              <h3>YouTube Studio</h3>
+              <p>Real-time subscriber tracking, AI comment sentiment, and brand deal pricing.</p>
+              <div className="sd-ws-tags">
+                <span>Live Stats</span>
+                <span>Audience AI</span>
+                <span>Brand Deals</span>
+              </div>
+              <div className="sd-ws-cta">
+                <span>Connect YouTube</span>
+                <Icon.ArrowRight size={16} />
+              </div>
             </button>
 
-            <button className="workspace-card locked" onClick={() => selectWorkspace('facebook')}>
-              <div className="workspace-card-icon facebook">
-                <Icon.Facebook size={28} />
-              </div>
-              <h3>Meta Business</h3>
-              <p>Pages, ads and audience metrics.</p>
-              <span className="workspace-pill">
-                <Icon.Lock size={12} /> Coming Soon
-              </span>
-            </button>
-
-            <button className="workspace-card locked" onClick={() => selectWorkspace('instagram')}>
-              <div className="workspace-card-icon instagram">
-                <Icon.Instagram size={28} />
+            <button
+              type="button"
+              className="workspace-card locked sd-ws-card-ig"
+              onClick={() => selectWorkspace('instagram')}
+            >
+              <div className="sd-ws-card-head">
+                <div className="workspace-card-icon instagram">
+                  <Icon.Instagram size={25} />
+                </div>
+                <span className="workspace-pill">
+                  <Icon.Lock size={11} /> Coming Soon
+                </span>
               </div>
               <h3>Instagram</h3>
-              <p>Creator account analytics and reach.</p>
-              <span className="workspace-pill">
-                <Icon.Lock size={12} /> Coming Soon
-              </span>
+              <p>Creator account reach, Reels performance, and audience engagement velocity.</p>
+              <div className="sd-ws-tags muted">
+                <span>Reels</span>
+                <span>Reach</span>
+                <span>Insights</span>
+              </div>
+              <div className="sd-ws-cta locked">
+                <span>In development</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="workspace-card locked sd-ws-card-fb"
+              onClick={() => selectWorkspace('facebook')}
+            >
+              <div className="sd-ws-card-head">
+                <div className="workspace-card-icon facebook">
+                  <Icon.Facebook size={25} />
+                </div>
+                <span className="workspace-pill">
+                  <Icon.Lock size={11} /> Coming Soon
+                </span>
+              </div>
+              <h3>Meta Business</h3>
+              <p>Pages, cross-channel audience metrics, and campaign performance tracking.</p>
+              <div className="sd-ws-tags muted">
+                <span>Pages</span>
+                <span>Audience</span>
+                <span>Ads</span>
+              </div>
+              <div className="sd-ws-cta locked">
+                <span>In development</span>
+              </div>
             </button>
           </div>
-        </div>
+
+          <div className="sd-ws-trust">
+            <span>
+              <Icon.Check size={13} /> Public Channel ID only — no YouTube password needed
+            </span>
+            <span>
+              <Icon.Check size={13} /> Saved securely to your studio
+            </span>
+            <span>
+              <Icon.Check size={13} /> Switch channels anytime
+            </span>
+          </div>
+        </main>
 
         {isSettingsOpen && (
           <div className="modal-veil" onClick={() => setIsSettingsOpen(false)}>
-            <div className="modal-panel glass-card" onClick={(e) => e.stopPropagation()}>
-              <div className="modal-kicker">YOUTUBE CONNECTION</div>
-              <h2>Connect your channel.</h2>
-              <p>Paste the YouTube channel ID you want SocialDash to sync.</p>
-              <input
-                className="modal-input"
-                value={tempId}
-                onChange={(e) => setTempId(e.target.value)}
-                placeholder="UCxxxxxxxxxxxxxxxxxxxx"
-              />
+            <form
+              className="modal-panel sd-modal"
+              onClick={(e) => e.stopPropagation()}
+              onSubmit={(e) => {
+                e.preventDefault();
+                connectChannel();
+              }}
+            >
+              <div className="sd-modal-top">
+                <div className="sd-modal-id">
+                  <span className="workspace-card-icon youtube small">
+                    <Icon.Youtube size={18} />
+                  </span>
+                  <span className="modal-kicker">YOUTUBE CONNECTION</span>
+                </div>
+                <button
+                  type="button"
+                  className="sd-modal-close"
+                  aria-label="Close modal"
+                  onClick={() => setIsSettingsOpen(false)}
+                >
+                  <Icon.X size={16} />
+                </button>
+              </div>
+
+              <h2>Connect your channel</h2>
+              <p>Paste your 24-character YouTube Channel ID to start syncing live analytics.</p>
+
+              <label className="sd-modal-field">
+                <span>Channel ID</span>
+                <input
+                  className="modal-input"
+                  value={tempId}
+                  onChange={(e) => setTempId(e.target.value)}
+                  placeholder="UCxxxxxxxxxxxxxxxxxxxxxx"
+                  autoFocus
+                />
+              </label>
+
+              <p className="sd-modal-hint">
+                Find it in YouTube → Settings → Advanced settings → Channel ID (starts with{' '}
+                <code>UC</code>).
+              </p>
+
               <div className="modal-actions">
-                <button className="modal-cancel" onClick={() => setIsSettingsOpen(false)}>
+                <button
+                  type="button"
+                  className="modal-cancel"
+                  onClick={() => setIsSettingsOpen(false)}
+                >
                   Cancel
                 </button>
-                <button className="modal-confirm" onClick={connectChannel}>
+                <button type="submit" className="modal-confirm">
                   Connect channel <Icon.ArrowRight size={15} />
                 </button>
               </div>
-            </div>
+            </form>
           </div>
         )}
+
         <footer className="workspace-footer">
           <div className="workspace-footer-inner">
             <AppLogo compact />
@@ -1593,7 +1711,7 @@ export default function App() {
       </div>
     );
   }
-
+  
   /* Dashboard */
   return (
     <div className="dashboard-app">
@@ -1730,7 +1848,7 @@ export default function App() {
             <div className="modal-actions">
               <button className="modal-cancel" onClick={() => setIsSettingsOpen(false)}>
                 Cancel
-              </button>
+              </button> 
               <button className="modal-confirm" onClick={connectChannel}>
                 Update connection <Icon.ArrowRight size={15} />
               </button>
