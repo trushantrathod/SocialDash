@@ -1,0 +1,365 @@
+.nx.nx-hub {
+  position: relative;
+  overflow: hidden;
+  --head: 'Plus Jakarta Sans Variable', sans-serif;
+  background:
+    radial-gradient(ellipse 62% 490px at 72% 0%, #38326f75, transparent),
+    radial-gradient(ellipse 45% 65% at 3% 48%, #1d275437, transparent),
+    radial-gradient(ellipse 50% 46% at 87% 72%, #39196038, transparent), #090b15;
+}
+.nx-hub:before,
+.nx-hub:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -2;
+}
+.nx-hub:before {
+  background-image:
+    linear-gradient(#938bff11 1px, transparent 1px),
+    linear-gradient(90deg, #938bff11 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: linear-gradient(155deg, #0003, black 50%, #0006);
+}
+.nx-hub:after {
+  background: radial-gradient(#b9caff30 1px, transparent 1.2px) 0 0/28px 28px;
+  mask-image: linear-gradient(90deg, #000b, transparent 30%, transparent 70%, #000b);
+}
+.nx-hub .sky {
+  position: absolute;
+  top: 69px;
+  right: max(-7%, calc(50% - 888px));
+  height: clamp(250px, 21vw, 335px);
+  width: min(71%, 1080px);
+  z-index: -1;
+  mask-image: linear-gradient(90deg, transparent 0%, #0009 33%, black 72%, #0006);
+  pointer-events: none;
+}
+.nx-hub .sky svg {
+  height: 100%;
+  width: 100%;
+  overflow: visible;
+  mask-image: linear-gradient(transparent, #000 18%, #000 68%, transparent 97%);
+}
+.nx-hub .sky-curve {
+  stroke-dasharray: 1;
+  filter: drop-shadow(0 0 6px #aa87ffb0);
+  animation: sky-trace 1.35s cubic-bezier(0.23, 0.6, 0.32, 1) both;
+}
+.nx-hub .sky-glow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sky-beat 4.2s ease-in-out infinite;
+}
+@keyframes sky-trace {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes sky-beat {
+  0%,
+  60%,
+  100% {
+    opacity: 0.12;
+    transform: scale(0.8);
+  }
+  30% {
+    opacity: 0.32;
+    transform: scale(1.32);
+  }
+}
+.nx-hub > header {
+  background: #090b1694;
+  border-color: #afbdf51c;
+}
+.nx-hub header > div {
+  min-height: 72px;
+}
+.nx-hub .nx-wrap {
+  max-width: 1152px;
+}
+.nx-hub main {
+  padding: clamp(38px, 5.7vh, 72px) 0 54px;
+}
+.nx-hub .nx-intro {
+  margin-bottom: 36px;
+  animation: nx-enter 0.5s ease-out;
+}
+.nx-hub .hub-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  font-size: 11px;
+  color: #bcafff;
+  font-weight: 800;
+  margin-bottom: 14px;
+}
+.nx-hub .nx-intro h1 {
+  font: 750 clamp(38px, 4.25vw, 62px)/1.18 var(--head);
+  letter-spacing: -0.057em;
+}
+.nx-hub .nx-intro h1 span {
+  color: #bba6ff;
+  background: linear-gradient(110deg, #eae4ff, #bc97ff 50%, #87adff);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.nx-hub .nx-intro p {
+  margin-top: 13px;
+  color: #bdc1d7;
+  font-size: 16px;
+}
+.nx-hub .hub-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 15px;
+}
+.nx-hub .hub-title h2,
+.nx-hub .nx-soon {
+  font: 650 15px var(--ui);
+  letter-spacing: -0.01em;
+}
+.nx-hub .hub-title i,
+.nx-hub .nx-soon:after {
+  content: '';
+  height: 1px;
+  background: #d5d3ff19;
+  flex: 1;
+}
+.nx-hub .hub-title span {
+  color: #c6c5df;
+  font-size: 11px;
+  border: 1px solid #c4c3ff1c;
+  background: #b0a3ff0d;
+  padding: 3px 9px;
+  border-radius: 7px;
+  letter-spacing: 0;
+  font-weight: 650;
+}
+.nx-hub .nx-grid {
+  gap: 16px;
+}
+.nx.nx-hub button.nx-card {
+  border-radius: 19px;
+  isolation: isolate;
+  border-color: color-mix(in srgb, var(--tone) 21%, #191b2c);
+  background:
+    radial-gradient(ellipse at 0 0, color-mix(in srgb, var(--tone) 12%, transparent), transparent 72%),
+    radial-gradient(
+      ellipse 55% 86% at 103% 108%,
+      color-mix(in srgb, var(--tone) 13%, transparent),
+      transparent
+    ),
+    linear-gradient(115deg, #161926, #111320);
+  box-shadow:
+    0 10px 22px #0001,
+    inset 0 1px 0 #ffffff09;
+  transition:
+    transform 0.32s cubic-bezier(0.21, 0.83, 0.45, 1),
+    box-shadow 0.32s,
+    border-color 0.32s;
+}
+.nx.nx-hub button.nx-card:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background:
+    linear-gradient(90deg, #ffffff08 1px, transparent 1px),
+    linear-gradient(#ffffff08 1px, transparent 1px);
+  background-size: 27px 27px;
+  mask-image: linear-gradient(120deg, transparent 50%, black);
+}
+.nx-hub .nx-card .net-icon {
+  width: 45px;
+  height: 45px;
+  border-radius: 13px;
+  box-shadow:
+    inset 0 1px 2px #ffffff4a,
+    0 6px 22px color-mix(in srgb, var(--tone) 17%, transparent);
+}
+.nx-hub .nx-card .net-icon svg {
+  height: 24px;
+  width: 24px;
+}
+.nx-hub .nx-card strong {
+  margin: 16px 0 7px;
+  font-size: 25px;
+}
+.nx-hub .nx-card p {
+  color: #c1c4d8;
+  font-size: 13px;
+  max-width: 68%;
+  margin-bottom: 21px;
+  line-height: 1.56;
+}
+.nx-hub .nx-card:nth-child(-n + 2) p {
+  max-width: 58%;
+  font-size: 14px;
+}
+.nx-hub .nx-card .nx-link {
+  max-width: 78%;
+  overflow-wrap: anywhere;
+}
+.nx-hub .nx-card .nx-arrow {
+  background: #c6c0ff08;
+  color: #e6e4f9;
+  border-color: #ffffff1f;
+}
+.nx-hub .card-graph {
+  position: absolute;
+  z-index: -1;
+  width: 49%;
+  right: -2%;
+  bottom: 1px;
+  opacity: 0.9;
+  mask-image: linear-gradient(90deg, transparent, black 50%);
+  color: var(--tone);
+  transition: transform 0.5s cubic-bezier(0.25, 0.8, 0.33, 1);
+  filter: drop-shadow(0 -3px 8px color-mix(in srgb, var(--tone) 25%, transparent));
+}
+.nx-hub .nx-card:nth-child(-n + 2) .card-graph {
+  width: 47%;
+  bottom: 8px;
+}
+.nx.nx-hub button.nx-card:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--tone) 76%, transparent);
+  transform: translateY(-4px);
+  box-shadow:
+    0 15px 30px #0003,
+    0 0 25px color-mix(in srgb, var(--tone) 9%, transparent);
+}
+.nx-hub .nx-card:hover:not(:disabled) .card-graph {
+  transform: translateY(-5px) scale(1.08);
+}
+.nx-hub .nx-soon {
+  display: flex;
+  gap: 15px;
+  color: #9ca0b4;
+  margin: 29px 0 14px;
+}
+.nx-hub .nx-later button:disabled {
+  background: #151826b0;
+  border-color: #9399c11f;
+  padding: 15px 20px;
+}
+@media (min-width: 941px) {
+  .nx.nx-hub button.nx-card {
+    padding: 23px 26px;
+  }
+  .nx.nx-hub button.nx-card:nth-child(-n + 2) {
+    padding: 25px 28px;
+  }
+}
+@media (max-width: 940px) {
+  .nx-hub .nx-grid {
+    gap: 12px;
+  }
+  .nx-hub .nx-card p,
+  .nx-hub .nx-card:nth-child(-n + 2) p {
+    max-width: 87%;
+    font-size: 13px;
+  }
+  .nx-hub .sky {
+    width: 66%;
+    opacity: 0.76;
+    right: -18%;
+  }
+  .nx-hub .nx-intro p {
+    max-width: 60%;
+    font-size: 15px;
+  }
+}
+@media (max-width: 740px) {
+  .nx-hub .nx-card:last-child .card-graph {
+    width: 42%;
+  }
+  .nx-hub .nx-card:last-child p {
+    max-width: 55%;
+  }
+  .nx-hub .nx-intro p {
+    max-width: 70%;
+  }
+  .nx-hub .nx-intro h1 {
+    font-size: 38px;
+  }
+  .nx-hub .sky {
+    width: 89%;
+    opacity: 0.5;
+    right: -35%;
+  }
+}
+@media (max-width: 540px) {
+  .nx-hub header > div {
+    min-height: 65px;
+  }
+  .nx-hub main {
+    padding-top: 34px;
+  }
+  .nx-hub .hub-kicker {
+    font-size: 10px;
+    margin-bottom: 12px;
+  }
+  .nx-hub .nx-intro h1 {
+    font-size: clamp(29px, 8.4vw, 42px);
+  }
+  .nx-hub .nx-intro p {
+    max-width: 77%;
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  .nx-hub .nx-intro {
+    margin-bottom: 26px;
+  }
+  .nx-hub .sky {
+    width: 124%;
+    height: 250px;
+    opacity: 0.45;
+    top: 94px;
+    right: -48%;
+    mask-image: linear-gradient(90deg, transparent 16%, black);
+  }
+  .nx-hub .nx-card .net-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+  .nx-hub .nx-card .net-icon svg {
+    width: 20px;
+    height: 20px;
+  }
+  .nx-hub .nx-card strong {
+    margin: 0;
+    font-size: 21px;
+  }
+  .nx-hub .nx-card p,
+  .nx-hub .nx-card:nth-child(-n + 2) p,
+  .nx-hub .nx-card:last-child p {
+    max-width: 80%;
+    margin: 11px 0 14px;
+  }
+  .nx-hub .card-graph,
+  .nx-hub .nx-card:nth-child(-n + 2) .card-graph {
+    width: 42%;
+    bottom: 0;
+  }
+  .nx-hub .nx-later button:disabled {
+    padding: 12px 10px;
+  }
+  .nx-hub .nx-card .nx-link {
+    font-size: 12px;
+  }
+  .nx-hub .nx-grid {
+    gap: 11px;
+  }
+}
+.nx button:focus:not(:focus-visible) {
+  outline: none;
+}

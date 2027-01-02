@@ -1,11 +1,10 @@
 /* SocialDash · load after App.css */
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 :root {
   color-scheme: dark;
   --bg: #090a12;
   --red: #b39aff;
-  --font-body: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
-  --font-display: Outfit, 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-body: 'Plus Jakarta Sans Variable', Inter, system-ui, sans-serif;
+  --font-display: 'Outfit Variable', 'Plus Jakarta Sans Variable', system-ui, sans-serif;
   --sd-line: #ffffff14;
   --sd-text: #f4f4fd;
   --sd-muted: #abaec5;
@@ -3673,4 +3672,24 @@ body :focus-visible {
 .sd-delta.down {
   color: #ff9bb4;
   background: rgba(255, 155, 180, 0.16);
+}
+/* Dedicated YouTube sections */
+.yt-section{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.yt-section h2{font:700 clamp(23px,2.25vw,32px) var(--font-display);letter-spacing:-.035em}
+.yt-section p{font-size:13px;color:var(--sd-muted);margin-top:5px;overflow-wrap:anywhere}
+.yt-section>div{min-width:0}
+.yt-section button{display:flex;align-items:center;gap:7px;background:#ff547010;color:#ff90a0;font-size:13px;font-weight:700;padding:10px 15px;border:1px solid #ff547033;border-radius:11px}
+.yt-section button:hover{background:#ff547022}
+@media(min-width:901px) and (max-width:1150px){
+ .dashboard-sidebar .dash-nav-item{font-size:12px;padding:9px;gap:9px}
+}
+@media(max-width:900px){
+ .dashboard-app .dashboard-sidebar .dashboard-nav-section:not(.bottom){display:flex!important;gap:5px;flex-wrap:wrap;align-items:stretch}
+ .dashboard-app .dashboard-sidebar .dashboard-nav-section:not(.bottom)>.dash-nav-item{flex:auto;justify-content:center;width:auto;white-space:normal;min-width:0;padding:8px;gap:6px;line-height:1.35}
+ .dashboard-sidebar .dashboard-nav-section:not(.bottom)>span{display:none}
+}
+@media(max-width:700px){
+ .dashboard-app .dashboard-sidebar .dashboard-nav-section:not(.bottom)>.dash-nav-item{flex:1 0 30%;font-size:12px;padding:7px 4px}
+ .dashboard-app .dashboard-sidebar .dashboard-nav-section:not(.bottom)>.dash-nav-item:nth-last-child(-n+2){flex-basis:46%}
+ .dashboard-app .dashboard-sidebar .dashboard-nav-section:not(.bottom) .dash-nav-icon{display:none}
 }

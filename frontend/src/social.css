@@ -1,0 +1,182 @@
+.net-track {
+  margin-top: 16px;
+  height: 4px;
+  background: #ffffff0f;
+  border-radius: 10px;
+}
+.net-track i {
+  display: block;
+  background: var(--gradient);
+  height: 100%;
+  border-radius: inherit;
+}
+.net-youtube.dashboard-app {
+  --sd-purple: #ff7585;
+  --sd-mint: #76dfbe;
+  --sd-surface: linear-gradient(135deg, #ffffff05, transparent), #181819;
+  --sd-muted: #bab7be;
+  background: radial-gradient(ellipse at 75% 0%, #ff002517, transparent 47%), #0f0f10;
+}
+.net-youtube .dashboard-sidebar {
+  background: #141415;
+}
+.net-youtube .dashboard-sidebar .dash-nav-item.active,
+.net-youtube .sd-switch button[aria-pressed='true'],
+.net-youtube .force-sync {
+  background: #ff22321c;
+  border-color: #ff445a40;
+  color: #ff9299;
+}
+.net-youtube .app-logo-mark,
+.net-youtube .dash-nav-indicator,
+.net-youtube .sd-goal .sd-track i {
+  background: linear-gradient(105deg, #ff0033, #ff5866);
+  box-shadow: none;
+}
+.net-youtube .app-logo span span,
+.net-youtube .dashboard-breadcrumb,
+.net-youtube .connected-profile > svg {
+  color: #ff6477;
+}
+.net-youtube .ai-panel {
+  --ai-accent: #ff949e;
+  background: linear-gradient(135deg, #25181b, #161618 65%);
+  border-color: #ff616535;
+}
+.net-youtube .ai-tabs button[aria-pressed='true'],
+.net-youtube .ai-heading > span {
+  background: #ff345521;
+  color: #ffa4a9;
+  box-shadow: none;
+}
+.net-youtube .ai-brief,
+.net-youtube .ai-reply {
+  background: #121213;
+}
+.net-youtube .ai-panel button.ai-primary {
+  background: #ff596d;
+  color: #120c0f;
+}
+.net-youtube .sd-goal {
+  background: linear-gradient(105deg, #301b20, #171718);
+}
+.net-youtube .sd-medal {
+  color: #ff8796;
+  background: #f5445824;
+}
+.net-youtube .sd-goal .sd-row span,
+.net-youtube .sd-links button svg,
+.net-youtube .dash-nav-item.active svg {
+  color: #ff8898;
+}
+.net-youtube .sd-switch button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px #ff536755;
+}
+.net-picker {
+  margin-top: 24px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.net-picker > small {
+  width: 100%;
+  font-size: 12px;
+  color: #c1bed6;
+  font-weight: 600;
+}
+.net-picker > div {
+  display: flex;
+  gap: 9px;
+}
+.net-picker button {
+  padding: 2px;
+  border-radius: 13px;
+  background: none;
+  border: 1px solid transparent;
+}
+.net-picker button:hover,
+.net-picker button[aria-pressed='true'] {
+  border-color: white;
+}
+.net-picker .net-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  box-shadow: none;
+}
+.net-picker .net-icon svg {
+  width: 21px;
+  height: 21px;
+}
+.net-picker .net-icon.youtube svg {
+  height: 16px;
+  width: 22px;
+}
+.net-picker strong {
+  color: #e0dceb;
+  font-size: 13px;
+}
+.net-picker .youtube {
+  --gradient: linear-gradient(145deg, #ff3948, #e80013);
+}
+.net-picker .instagram,
+.hero-visual.instagram {
+  --gradient: linear-gradient(25deg, #ffbb56, #ef316f 40%, #a342e9 80%, #6955fe);
+}
+.net-picker .facebook,
+.hero-visual.facebook {
+  --gradient: linear-gradient(140deg, #338dff, #1362d3);
+}
+.net-picker .bluesky,
+.hero-visual.bluesky {
+  --gradient: linear-gradient(150deg, #45c8ff, #0d7ae5);
+}
+.net-picker .mastodon,
+.hero-visual.mastodon {
+  --gradient: linear-gradient(130deg, #868bff, #5853e5);
+}
+.net-picker .twitch,
+.hero-visual.twitch {
+  --gradient: linear-gradient(130deg, #a55aff, #711aff);
+}
+.soc-preview-content {
+  padding: 24px;
+  text-align: left;
+}
+.soc-preview-content .net-title {
+  margin: 0 0 20px;
+  font: 600 21px var(--font-display);
+}
+.soc-example-posts {
+  padding: 20px;
+  background: #ffffff04;
+  border-radius: 15px;
+  border: 1px solid #ffffff11;
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+  font-size: 14px;
+}
+.soc-example-posts .net-row {
+  font-size: 13px;
+  color: #cfcee0;
+}
+.soc-example-posts .net-track {
+  margin-top: 6px;
+  height: 6px;
+}
+@media (max-width: 860px) {
+  .net-picker {
+    justify-content: center;
+  }
+  .soc-preview-content {
+    padding: 16px;
+  }
+  .net-picker > div {
+    gap: 5px;
+  }
+  .net-picker strong {
+    display: none;
+  }
+}

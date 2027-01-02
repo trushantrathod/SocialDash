@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import toast, { Toaster } from 'react-hot-toast';
-import { db } from './firebase';
+import { db, auth } from './firebase';
 import { useUserAuth } from './context/AuthContext';
 import './App.css';
 
@@ -17,6 +17,7 @@ import {
   X,
   LayoutDashboard,
   AudioLines,
+  MessageSquareText,
   DollarSign,
   Zap,
   Settings2,
@@ -36,6 +37,8 @@ import {
 } from 'lucide-react';
 
 import './studio.css';
+import { SocialHome, SocialDashboard, PlatformPicker, PlatformPreview } from './Social';
+import AIExplainer from './ai/AIExplainer';
 
 const CreatorStudio = React.lazy(() => import('./StudioExtras'));
 
@@ -253,11 +256,8 @@ const tourItems = [
     id: 'intelligence',
     icon: Icon.Brain,
     title: 'Audience AI',
-    line: 'Find the feedback that matters.',
+    line: 'See how AI turns feedback into ideas.',
     color: '#79cbff',
-    heading: 'Hear what viewers are saying.',
-    detail:
-      'Compare your latest upload with your three most watched videos. Filter its most liked comments by sentiment.',
   },
   {
     id: 'monetization',
@@ -272,7 +272,7 @@ const tourItems = [
   {
     id: 'workspace',
     icon: Icon.Zap,
-    title: 'Creator Command Center',
+    title: 'Creator goals',
     line: 'Keep your next goal in sight.',
     color: '#f6b987',
     heading: 'Set a goal for your channel.',
@@ -284,13 +284,7 @@ const tourItems = [
 function TourExample({ item }) {
   const [rate, setRate] = useState(20);
   const [limit, setLimit] = useState(7);
-  const [tone, setTone] = useState(0);
   const [goal, setGoal] = useState(130000);
-  const samples = [
-    ['Positive', 'The lighting walkthrough helped me film my first video.', 82],
-    ['Neutral', 'Which lens did you use for the opening shot?', 12],
-    ['Negative', 'The music was too loud during the interview.', 6],
-  ];
   const counts = [18, 29, 34, 22, 42, 48, 38, 40, 50, 63, 58, 75, 70, 83, 97].slice(-limit);
   return (
     <div className="tour-example">
@@ -309,10 +303,6 @@ function TourExample({ item }) {
               </button>
             ))}
           </div>
-        ) : item === 1 ? (
-          <b>
-            {samples[tone][2]}% {samples[tone][0].toLowerCase()}
-          </b>
         ) : item === 2 ? (
           <b>${(50 * rate).toLocaleString('en-US')} per video</b>
         ) : (
@@ -325,20 +315,6 @@ function TourExample({ item }) {
             <i key={i} style={{ height: h + '%', animationDelay: i * 22 + 'ms' }} />
           ))}
         </div>
-      )}
-      {item === 1 && (
-        <>
-          <div className="tour-options">
-            {samples.map(([label], i) => (
-              <button key={label} onClick={() => setTone(i)} aria-pressed={tone === i}>
-                {label}
-              </button>
-            ))}
-          </div>
-          <p key={tone} className="tour-quote">
-            “{samples[tone][1]}”
-          </p>
-        </>
       )}
       {item === 2 && (
         <label className="tour-rate">
@@ -389,7 +365,7 @@ function StudioTour({ item, select, onGetStarted }) {
   }
   return (
     <>
-      <section id="features" aria-labelledby="tour-title" className="sd-tour">
+      <section id="features" tabIndex={-1} aria-labelledby="tour-title" className="sd-tour">
         <div className="tour-head">
           <h2 id="tour-title">Explore your studio</h2>
           <span>Try a tool</span>
@@ -416,21 +392,25 @@ function StudioTour({ item, select, onGetStarted }) {
             </button>
           ))}
         </div>
-        <div id="tour-detail" ref={detail} aria-live="polite" style={{ '--accent': active.color }}>
-          <div className="tour-demo" key={active.id}>
-            <div>
-              <h3>{active.heading}</h3>
-              <p>{active.detail}</p>
+        <div id="tour-detail" tabIndex={-1} ref={detail} style={{ '--accent': active.color }}>
+          {active.id === 'intelligence' ? (
+            <AIExplainer />
+          ) : (
+            <div className="tour-demo" key={active.id} aria-live="polite">
+              <div>
+                <h3>{active.heading}</h3>
+                <p>{active.detail}</p>
+              </div>
+              <TourExample item={item} />
             </div>
-            <TourExample item={item} />
-          </div>
+          )}
         </div>
       </section>
-      <section id="workflow" className="tour-start" aria-label="How it works">
+      <section id="workflow" tabIndex={-1} className="tour-start" aria-label="Getting started">
         <div>
-          <h2>How it works</h2>
+          <h2>Getting started</h2>
           <ol>
-            {['Create an account', 'Add your YouTube channel ID', 'Explore your analytics'].map(
+            {['Create an account', 'Choose a social platform', 'Explore your analytics'].map(
               (label, i) => (
                 <li key={label}>
                   <b>{i + 1}</b>
@@ -598,7 +578,7 @@ function MiniDashboardPreview() {
                 ['Subscribers', '128,420', '+3.2%'],
                 ['Views', '4.82M', '+8.7%'],
                 ['Published', '214', '+1.4%'],
-                ['Reach', '6.12M', '+5.1%'],
+                ['Likes', '5.1K', '+5.1%'],
               ].map(([label, value, delta]) => (
                 <div className="preview-stat" key={label}>
                   <div className="preview-stat-label">{label}</div>
@@ -648,8 +628,8 @@ function MiniDashboardPreview() {
               <div className="preview-panel">
                 <div className="preview-panel-header">
                   <div>
-                    <strong>Audience AI</strong>
-                    <small>Comment intelligence</small>
+                    <strong>Comment tone</strong>
+                    <small>Sentiment analysis</small>
                   </div>
                   <Icon.Brain size={15} />
                 </div>
@@ -695,15 +675,20 @@ function MiniDashboardPreview() {
 }
 
 function LandingPage({ onLogin, onGetStarted }) {
+  const [platform, change] = useState('youtube');
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const [item, setItem] = useState(0);
+  const [item, setItem] = useState(() => tourItems.findIndex((tool) => tool.id === 'intelligence'));
   const scrollTo = (id) => {
     const option = tourItems.findIndex((entry) => entry.id === id);
     if (option !== -1) setItem(option);
     setMobileOpen(false);
-    const target = option === -1 ? id : 'features';
-    document.getElementById(target)?.scrollIntoView({ behavior: scrollMotion(), block: 'start' });
+    const target = option === -1 ? id : 'tour-detail';
+    requestAnimationFrame(() => {
+      const section = document.getElementById(target);
+      section?.focus({ preventScroll: true });
+      section?.scrollIntoView({ behavior: scrollMotion(), block: 'start' });
+    });
   };
   return (
     <div className="public-page">
@@ -722,9 +707,9 @@ function LandingPage({ onLogin, onGetStarted }) {
 
           <nav className={`public-links ${mobileOpen ? 'open' : ''}`}>
             <button onClick={() => scrollTo('features')}>Features</button>
-            <button onClick={() => scrollTo('intelligence')}>Audience AI</button>
+            <button onClick={() => scrollTo('intelligence')}>How AI works</button>
             <button onClick={() => scrollTo('monetization')}>Monetization</button>
-            <button onClick={() => scrollTo('workflow')}>How it works</button>
+            <button onClick={() => scrollTo('workflow')}>Getting started</button>
             <div className="mobile-nav-actions">
               <button className="nav-login" onClick={onLogin}>
                 Login
@@ -763,7 +748,7 @@ function LandingPage({ onLogin, onGetStarted }) {
           <div className="hero-copy">
             <div className="hero-badge">
               <span className="badge-pulse" />
-              YOUTUBE / CREATOR STUDIO
+              SOCIAL ANALYTICS / CREATOR STUDIO
             </div>
 
             <h1 aria-label="Know what clicks.">
@@ -772,8 +757,8 @@ function LandingPage({ onLogin, onGetStarted }) {
             </h1>
 
             <p className="hero-description">
-              Track your channel, see what viewers are saying and price your next sponsorship in one
-              studio.
+              Track YouTube, Twitch, Bluesky, Mastodon and Kick in one place. Turn recurring questions
+              into content ideas with Audience AI.
             </p>
 
             <div className="hero-actions">
@@ -789,52 +774,38 @@ function LandingPage({ onLogin, onGetStarted }) {
               </button>
             </div>
 
-            <div className="hero-proof-row">
-              <div className="proof-item">
-                <span className="proof-check">
-                  <Icon.Check size={12} />
-                </span>
-                Channel stats
-              </div>
-              <div className="proof-item">
-                <span className="proof-check">
-                  <Icon.Check size={12} />
-                </span>
-                Audience AI
-              </div>
-              <div className="proof-item">
-                <span className="proof-check">
-                  <Icon.Check size={12} />
-                </span>
-                Monetization
-              </div>
-            </div>
+            <PlatformPicker icons={Icon} active={platform} change={change} />
           </div>
+          <div className={'hero-visual ' + platform}>
+            {platform === 'youtube' ? (
+              <>
+                <div className="floating-metric floating-left">
+                  <span className="metric-orb">
+                    <Icon.Users size={15} />
+                  </span>
+                  <div>
+                    <small>Subscribers</small>
+                    <strong>128.4K</strong>
+                    <b>+3.2%</b>
+                  </div>
+                </div>
 
-          <div className="hero-visual">
-            <div className="floating-metric floating-left">
-              <span className="metric-orb">
-                <Icon.Users size={15} />
-              </span>
-              <div>
-                <small>Subscribers</small>
-                <strong>128.4K</strong>
-                <b>+3.2%</b>
-              </div>
-            </div>
+                <div className="floating-metric floating-right">
+                  <span className="metric-orb purple">
+                    <Icon.Brain size={15} />
+                  </span>
+                  <div>
+                    <small>Comment tone</small>
+                    <strong>82%</strong>
+                    <b>Positive</b>
+                  </div>
+                </div>
 
-            <div className="floating-metric floating-right">
-              <span className="metric-orb purple">
-                <Icon.Brain size={15} />
-              </span>
-              <div>
-                <small>Audience AI</small>
-                <strong>82%</strong>
-                <b>Positive</b>
-              </div>
-            </div>
-
-            <MiniDashboardPreview />
+                <MiniDashboardPreview />
+              </>
+            ) : (
+              <PlatformPreview platform={platform} icons={Icon} />
+            )}
           </div>
         </section>
 
@@ -844,8 +815,10 @@ function LandingPage({ onLogin, onGetStarted }) {
       <footer className="public-footer">
         <div className="public-footer-inner">
           <AppLogo compact />
-          <span>Your YouTube creator studio.</span>
-          <span className="studio-copyright">© 2026 SocialDash. All rights reserved.</span>
+          <span>One studio for your social channels.</span>
+          <span className="studio-copyright">
+            © {new Date().getFullYear()} SocialDash. All rights reserved.
+          </span>
         </div>
       </footer>
     </div>
@@ -871,8 +844,7 @@ function friendlyAuthError(error, mode = 'login') {
   if (code === 'auth/email-already-in-use')
     return 'An account with this email already exists. Try logging in instead.';
   if (code === 'auth/weak-password') return 'Your password is too weak. Use at least 6 characters.';
-  if (code === 'auth/too-many-requests')
-    return 'Too many attempts. Please wait a moment and try again.';
+  if (code === 'auth/too-many-requests') return 'Too many attempts. Please wait a moment and try again.';
   if (code === 'auth/network-request-failed')
     return 'Network error. Check your internet connection and try again.';
 
@@ -966,10 +938,7 @@ function AuthPage({ isRegistering, setIsRegistering, onSuccess, onBack }) {
               ))}
             </div>
           </div>
-          <div
-            className="signin-stage"
-            key={forgotMode ? 'reset' : isRegistering ? 'register' : 'login'}
-          >
+          <div className="signin-stage" key={forgotMode ? 'reset' : isRegistering ? 'register' : 'login'}>
             {!forgotMode ? (
               <>
                 <h2>{isRegistering ? 'Create your account' : 'Welcome back'}</h2>
@@ -1078,11 +1047,7 @@ function AuthPage({ isRegistering, setIsRegistering, onSuccess, onBack }) {
                   </button>
                 </form>
 
-                <button
-                  className="auth-back-button"
-                  disabled={busy}
-                  onClick={() => setForgotMode(false)}
-                >
+                <button className="auth-back-button" disabled={busy} onClick={() => setForgotMode(false)}>
                   Back to <strong>Login</strong>
                 </button>
               </>
@@ -1119,7 +1084,9 @@ function NavItem({ icon, label, active, onClick, collapsed }) {
 
 const TABS = [
   { id: 'dashboard', label: 'Overview', icon: <Icon.Grid /> },
-  { id: 'nlp', label: 'Audience AI', icon: <Icon.Brain /> },
+  { id: 'nlp', label: 'Audience AI', icon: <Icon.Spark /> },
+  { id: 'uploads', label: 'Latest upload', icon: <Icon.Video /> },
+  { id: 'feedback', label: 'Comment analysis', icon: <MessageSquareText /> },
   { id: 'revenue', label: 'Monetization', icon: <Icon.Dollar /> },
 ];
 
@@ -1127,11 +1094,11 @@ const TABS = [
 /*                                 APP ROOT                                   */
 /* -------------------------------------------------------------------------- */
 
-const API_URL = import.meta.env.VITE_API_URL?.trim();
+const API_URL = import.meta.env.VITE_API_URL?.trim() || window.location.origin;
 
 async function request(route, id, signal) {
   if (!API_URL) {
-    throw Error('Missing API URL');
+    throw Error('Unable to load your channel.');
   }
 
   const url = API_URL.replace(/\/$/, '') + '/api/' + route + '/' + encodeURIComponent(id);
@@ -1183,7 +1150,8 @@ export default function App() {
 
   const [revision, refresh] = React.useReducer((n) => n + 1, 0);
 
-  const uid = user?.uid;
+  const publicMode = !auth;
+  const uid = publicMode ? 'public' : user?.uid;
 
   useEffect(() => {
     let active = true;
@@ -1202,6 +1170,7 @@ export default function App() {
     setIsSettingsOpen(false);
     setIsLoading(false);
 
+    if (publicMode) return;
     if (!uid) {
       if (authWasReady.current) {
         setShowLanding(false);
@@ -1224,7 +1193,6 @@ export default function App() {
 
         if (id) {
           setChannelId(id);
-          setWorkspace('youtube');
         }
       })
       .catch(() => {
@@ -1261,7 +1229,7 @@ export default function App() {
     scheduleRef.current?.();
   }, [paused]);
   useEffect(() => {
-    if (!uid || !workspace || !channelId) return;
+    if (!uid || workspace !== 'youtube' || !channelId) return;
     const controller = new AbortController();
     const { signal } = controller;
     let timer,
@@ -1305,11 +1273,9 @@ export default function App() {
       } catch (error) {
         if (!signal.aborted)
           setProblem(
-            !API_URL
-              ? 'Set VITE_API_URL in your frontend environment.'
-              : error.message === 'Channel not found'
-                ? 'Check the channel ID in Configuration.'
-                : 'Channel sync failed. Check your connection or the API configuration.',
+            error.message === 'Channel not found'
+              ? 'Check your YouTube handle in Switch channel.'
+              : 'Couldn’t update the channel. Please try again.',
           );
       } finally {
         busy = false;
@@ -1335,9 +1301,10 @@ export default function App() {
   }, [uid, workspace, channelId, revision]);
 
   const uploads = stats?.uploads_id;
+  const needsAudience = ['nlp', 'uploads', 'feedback'].includes(tab);
   const [analysisBusy, setAnalysisBusy] = useState(false);
   useEffect(() => {
-    if (!uid || !workspace || !uploads || tab !== 'nlp') {
+    if (!uid || workspace !== 'youtube' || !uploads || !needsAudience) {
       setAnalysisBusy(false);
       return;
     }
@@ -1365,7 +1332,7 @@ export default function App() {
         if (!signal.aborted)
           setAnalysisError(
             err.message === 'outdated'
-              ? 'Update the Audience AI endpoint on the server.'
+              ? 'Audience insights are temporarily unavailable.'
               : 'Could not fetch audience data.',
           );
       } finally {
@@ -1384,67 +1351,55 @@ export default function App() {
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', check);
     };
-  }, [uid, workspace, tab, uploads, analysisAttempt]);
+  }, [uid, workspace, needsAudience, uploads, analysisAttempt]);
 
   function checkNow() {
     manualCheck.current?.();
-    if (tab === 'nlp') retryAnalysis();
+    if (needsAudience) retryAnalysis();
   }
 
   const selectWorkspace = async (platform) => {
-    if (platform !== 'youtube') {
-      toast('Meta integrations are coming soon.', { icon: '🔒' });
+    setIsSettingsOpen(false);
+    setTab('dashboard');
+    setProblem('');
+    if (platform === 'youtube' && !channelId) {
+      setTempId('');
+      setIsSettingsOpen(true);
       return;
     }
-
-    try {
-      setIsLoading(true);
-      setLoadingMsg('Checking integration status…');
-      const snap = await getDoc(doc(db, 'users', user.uid, 'profile', 'youtube'));
-
-      if (snap.exists() && snap.data().accountId) {
-        const id = snap.data().accountId;
-        setStats(null);
-        setHistory([]);
-        setNlp(null);
-        setTab('dashboard');
-        setChannelId(id);
-        setWorkspace('youtube');
-
-        setIsLoading(false);
-      } else {
-        setIsLoading(false);
-        setIsSettingsOpen(true);
-      }
-    } catch {
-      setIsLoading(false);
-      setIsSettingsOpen(true);
-    }
+    setWorkspace(platform);
+    window.scrollTo(0, 0);
   };
 
   const connectChannel = async () => {
-    const id = tempId.trim();
+    let id = tempId.trim();
 
-    if (!/^UC[\w-]{22}$/.test(id)) {
-      toast.error('Enter the 24-character channel ID starting with UC.');
+    if (!id || id.length > 100 || /[\s/?#:]/.test(id)) {
+      toast.error('Enter a YouTube handle without the profile link.');
       return;
     }
 
-    if (!user?.uid) {
+    if (!publicMode && !user?.uid) {
       toast.error('Please log in again.');
       return;
     }
 
     try {
       setIsLoading(true);
-      setLoadingMsg('Saving creator source…');
+      setLoadingMsg('Finding your YouTube channel…');
+      if (!/^UC[\w-]{22}$/.test(id)) {
+        const resolved = await request('resolve', id, new AbortController().signal);
+        id = resolved.id;
+        if (!/^UC[\w-]{22}$/.test(id)) throw Error('HTTP 404');
+      }
 
       // Save the channel ID to Firebase
-      await setDoc(
-        doc(db, 'users', user.uid, 'profile', 'youtube'),
-        { accountId: id },
-        { merge: true },
-      );
+      if (!publicMode)
+        await setDoc(
+          doc(db, 'users', user.uid, 'profile', 'youtube'),
+          { accountId: id },
+          { merge: true },
+        );
 
       // Update UI immediately
       setChannelId(id);
@@ -1458,15 +1413,17 @@ export default function App() {
       setIsLoading(false);
       refresh();
     } catch (error) {
-      console.error('Connect channel error:', error);
-
-      toast.error(error?.message || 'Unable to connect your YouTube channel.');
+      toast.error(
+        ['HTTP 404', 'HTTP 422'].includes(error.message)
+          ? 'Channel not found. Check your YouTube handle.'
+          : 'Unable to open your channel. Please try again.',
+      );
 
       setIsLoading(false);
     }
   };
   /* Public entry point */
-  if (!user && showLanding) {
+  if (!publicMode && !user && showLanding) {
     return (
       <>
         <LandingPage onLogin={() => openAuth(false)} onGetStarted={() => openAuth(true)} />
@@ -1476,7 +1433,7 @@ export default function App() {
   }
 
   /* Authentication */
-  if (!user && !showLanding) {
+  if (!publicMode && !user && !showLanding) {
     return (
       <>
         <AuthPage
@@ -1501,143 +1458,40 @@ export default function App() {
           </div>
           <div className="loading-spinner" />
           <h2>{loadingMsg || 'Preparing your creator workspace…'}</h2>
-          <p>Checking your channel connection.</p>
+          <p>Loading your workspace.</p>
         </div>
         <Toaster position="top-center" />
       </div>
     );
   }
 
- /* Workspace hub */
+  if (workspace && workspace !== 'youtube') {
+    return (
+      <SocialDashboard
+        key={workspace + uid}
+        user={user}
+        logo={<AppLogo />}
+        logout={logout}
+        platform={workspace}
+        icons={Icon}
+        back={() => {
+          setWorkspace(null);
+          window.scrollTo(0, 0);
+        }}
+      />
+    );
+  }
   if (!workspace) {
     return (
-      <div className="workspace-page sd-workspace">
-        <BackgroundFX />
-        <StudioWaves />
-        <PointerDrift />
-
-        <header className="workspace-topbar">
-          <div className="workspace-topbar-inner">
-            <AppLogo />
-            <div className="sd-ws-user-actions">
-              {user?.email && (
-                <span className="sd-ws-user-pill" title={user.email}>
-                  <i />
-                  <span>{user.email}</span>
-                </span>
-              )}
-              <button type="button" className="dashboard-logout" onClick={logout}>
-                <Icon.LogOut size={15} /> Logout
-              </button>
-            </div>
-          </div>
-        </header>
-
-        <main className="workspace-center">
-          <div className="sd-ws-badge">
-            <span className="badge-pulse" />
-            STEP 1 · CREATOR WORKSPACE
-          </div>
-
-          <h1>
-            Connect your <span>creator studio.</span>
-          </h1>
-          <p>
-            Link your YouTube channel to unlock live analytics, Audience AI, and sponsorship
-            estimates. Instagram and Meta integrations are on the way.
-          </p>
-
-          <div className="workspace-grid">
-            <button
-              type="button"
-              className="workspace-card active sd-ws-card-yt"
-              onClick={() => selectWorkspace('youtube')}
-            >
-              <div className="sd-ws-card-head">
-                <div className="workspace-card-icon youtube">
-                  <Icon.Youtube size={26} />
-                </div>
-                <span className="workspace-pill active">
-                  <i /> Ready to connect
-                </span>
-              </div>
-              <h3>YouTube Studio</h3>
-              <p>Real-time subscriber tracking, AI comment sentiment, and brand deal pricing.</p>
-              <div className="sd-ws-tags">
-                <span>Live Stats</span>
-                <span>Audience AI</span>
-                <span>Brand Deals</span>
-              </div>
-              <div className="sd-ws-cta">
-                <span>Connect YouTube</span>
-                <Icon.ArrowRight size={16} />
-              </div>
-            </button>
-
-            <button
-              type="button"
-              className="workspace-card locked sd-ws-card-ig"
-              onClick={() => selectWorkspace('instagram')}
-            >
-              <div className="sd-ws-card-head">
-                <div className="workspace-card-icon instagram">
-                  <Icon.Instagram size={25} />
-                </div>
-                <span className="workspace-pill">
-                  <Icon.Lock size={11} /> Coming Soon
-                </span>
-              </div>
-              <h3>Instagram</h3>
-              <p>Creator account reach, Reels performance, and audience engagement velocity.</p>
-              <div className="sd-ws-tags muted">
-                <span>Reels</span>
-                <span>Reach</span>
-                <span>Insights</span>
-              </div>
-              <div className="sd-ws-cta locked">
-                <span>In development</span>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              className="workspace-card locked sd-ws-card-fb"
-              onClick={() => selectWorkspace('facebook')}
-            >
-              <div className="sd-ws-card-head">
-                <div className="workspace-card-icon facebook">
-                  <Icon.Facebook size={25} />
-                </div>
-                <span className="workspace-pill">
-                  <Icon.Lock size={11} /> Coming Soon
-                </span>
-              </div>
-              <h3>Meta Business</h3>
-              <p>Pages, cross-channel audience metrics, and campaign performance tracking.</p>
-              <div className="sd-ws-tags muted">
-                <span>Pages</span>
-                <span>Audience</span>
-                <span>Ads</span>
-              </div>
-              <div className="sd-ws-cta locked">
-                <span>In development</span>
-              </div>
-            </button>
-          </div>
-
-          <div className="sd-ws-trust">
-            <span>
-              <Icon.Check size={13} /> Public Channel ID only — no YouTube password needed
-            </span>
-            <span>
-              <Icon.Check size={13} /> Saved securely to your studio
-            </span>
-            <span>
-              <Icon.Check size={13} /> Switch channels anytime
-            </span>
-          </div>
-        </main>
-
+      <div className="sd-workspace">
+        <SocialHome
+          user={user}
+          logout={logout}
+          icons={Icon}
+          logo={<AppLogo />}
+          select={selectWorkspace}
+          youtubeId={channelId}
+        />
         {isSettingsOpen && (
           <div className="modal-veil" onClick={() => setIsSettingsOpen(false)}>
             <form
@@ -1666,30 +1520,23 @@ export default function App() {
               </div>
 
               <h2>Connect your channel</h2>
-              <p>Paste your 24-character YouTube Channel ID to start syncing live analytics.</p>
+              <p>Enter your YouTube handle to see subscribers, videos and viewer feedback.</p>
 
               <label className="sd-modal-field">
-                <span>Channel ID</span>
+                <span>YouTube handle</span>
                 <input
                   className="modal-input"
                   value={tempId}
                   onChange={(e) => setTempId(e.target.value)}
-                  placeholder="UCxxxxxxxxxxxxxxxxxxxxxx"
+                  placeholder="@YouTube"
                   autoFocus
                 />
               </label>
 
-              <p className="sd-modal-hint">
-                Find it in YouTube → Settings → Advanced settings → Channel ID (starts with{' '}
-                <code>UC</code>).
-              </p>
+              <p className="sd-modal-hint">Use the @name shown below your channel name on YouTube.</p>
 
               <div className="modal-actions">
-                <button
-                  type="button"
-                  className="modal-cancel"
-                  onClick={() => setIsSettingsOpen(false)}
-                >
+                <button type="button" className="modal-cancel" onClick={() => setIsSettingsOpen(false)}>
                   Cancel
                 </button>
                 <button type="submit" className="modal-confirm">
@@ -1700,21 +1547,14 @@ export default function App() {
           </div>
         )}
 
-        <footer className="workspace-footer">
-          <div className="workspace-footer-inner">
-            <AppLogo compact />
-            <span>Your YouTube creator studio.</span>
-            <span className="studio-copyright">© 2026 SocialDash. All rights reserved.</span>
-          </div>
-        </footer>
         <Toaster position="top-center" />
       </div>
     );
   }
-  
+
   /* Dashboard */
   return (
-    <div className="dashboard-app">
+    <div className="dashboard-app net-youtube">
       <aside className={`dashboard-sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
         <div className="sidebar-brand-row">
           <AppLogo compact={sidebarCollapsed} />
@@ -1761,7 +1601,7 @@ export default function App() {
           {!sidebarCollapsed && <span>SYSTEM</span>}
           <NavItem
             icon={<Icon.Switch />}
-            label="Switch workspace"
+            label="All platforms"
             collapsed={sidebarCollapsed}
             onClick={() => {
               setWorkspace(null);
@@ -1770,18 +1610,28 @@ export default function App() {
           />
           <NavItem
             icon={<Icon.Settings />}
-            label="Configuration"
+            label="Switch channel"
             collapsed={sidebarCollapsed}
             onClick={() => {
-              setTempId(channelId);
+              setTempId('');
               setIsSettingsOpen(true);
             }}
           />
           <NavItem
             icon={<Icon.LogOut />}
-            label="Disconnect"
+            label={publicMode ? 'Clear channel' : 'Sign out'}
             collapsed={sidebarCollapsed}
-            onClick={logout}
+            onClick={
+              publicMode
+                ? () => {
+                    setChannelId('');
+                    setWorkspace(null);
+                    setStats(null);
+                    setNlp(null);
+                    setHistory([]);
+                  }
+                : logout
+            }
           />
         </div>
       </aside>
@@ -1790,7 +1640,7 @@ export default function App() {
         <header className="dashboard-header">
           <div className="dashboard-header-title">
             <div className="dashboard-breadcrumb">
-              CREATOR HQ <Icon.ChevronRight /> {TABS.find((item) => item.id === tab)?.label}
+              YOUTUBE <Icon.ChevronRight /> {TABS.find((item) => item.id === tab)?.label}
             </div>
             <h1>{stats?.title || 'Creator Workspace'}</h1>
           </div>
@@ -1798,12 +1648,12 @@ export default function App() {
           <button
             className="force-sync"
             aria-label="Refresh channel"
-            disabled={syncing || (tab === 'nlp' && analysisBusy)}
+            disabled={syncing || (needsAudience && analysisBusy)}
             onClick={checkNow}
           >
             <RefreshCw size={16} />
 
-            {syncing || (tab === 'nlp' && analysisBusy) ? 'Syncing…' : 'Refresh'}
+            {syncing || (needsAudience && analysisBusy) ? 'Syncing…' : 'Refresh'}
           </button>
         </header>
 
@@ -1836,21 +1686,26 @@ export default function App() {
       {isSettingsOpen && (
         <div className="modal-veil" onClick={() => setIsSettingsOpen(false)}>
           <div className="modal-panel glass-card" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-kicker">CONFIGURATION</div>
-            <h2>Update connected channel.</h2>
-            <p>Change the YouTube channel ID used by this workspace.</p>
+            <div className="modal-kicker">YOUTUBE</div>
+            <h2>Switch channel</h2>
+            <p>Enter a new YouTube handle or username.</p>
             <input
               className="modal-input"
               value={tempId}
               onChange={(e) => setTempId(e.target.value)}
-              placeholder="UCxxxxxxxxxxxxxxxxxxxx"
+              placeholder="@YouTube"
+              aria-label="YouTube handle"
+              autoFocus
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') connectChannel();
+              }}
             />
             <div className="modal-actions">
               <button className="modal-cancel" onClick={() => setIsSettingsOpen(false)}>
                 Cancel
-              </button> 
+              </button>
               <button className="modal-confirm" onClick={connectChannel}>
-                Update connection <Icon.ArrowRight size={15} />
+                Switch channel <Icon.ArrowRight size={15} />
               </button>
             </div>
           </div>

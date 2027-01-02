@@ -1,0 +1,573 @@
+.nx .ct {
+  display: grid;
+  gap: 18px;
+  --mix: color-mix(in srgb, var(--tone) 11%, var(--panel));
+  --dim: color-mix(in srgb, var(--tone) 8%, var(--base));
+  --thin: color-mix(in srgb, var(--tone) 22%, var(--rule));
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.ct .ct-head,
+.ct .ct-toolbar,
+.ct .ct-actions,
+.ct-caption,
+.ct .ct-fieldrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.nx .ct .ct-head h2 {
+  font: 700 clamp(25px, 2.6vw, 33px)/1.25 var(--head);
+  letter-spacing: -0.04em;
+}
+.ct .ct-head p {
+  font-size: 14px;
+  margin-top: 5px;
+}
+.nx .ct-tabs,
+.ct-pills {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.nx .ct-tabs {
+  background: #0003;
+  padding: 4px;
+  border: 1px solid var(--rule);
+  border-radius: var(--btn);
+  width: fit-content;
+}
+.nx .ct-tabs button,
+.nx .ct-pills button {
+  color: var(--quiet);
+  padding: 9px 16px;
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  font-weight: 700;
+  font-size: 12px;
+  min-height: 36px;
+}
+.nx .ct-tabs button:hover,
+.nx .ct-pills button:hover,
+.nx .ct-tonegrid button:hover {
+  background: #ffffff0a;
+  color: white;
+}
+.nx .ct-tabs button[aria-pressed='true'] {
+  color: var(--tone);
+  background: var(--mix);
+  box-shadow: inset 0 0 0 1px var(--thin);
+}
+.nx .ct-pills {
+  gap: 8px;
+}
+.nx .ct-pills button {
+  border: 1px solid var(--rule);
+  border-radius: 30px;
+  padding: 7px 15px;
+  background: var(--panel);
+}
+.nx .ct-pills button[aria-pressed='true'] {
+  background: var(--tone);
+  color: #10101b;
+  border-color: transparent;
+}
+.nx .ct-refresh,
+.nx .ct-link,
+.ct-source a {
+  color: var(--tone);
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.nx .ct-refresh {
+  color: var(--quiet);
+}
+.nx .ct-refresh:hover,
+.nx .ct-link:hover {
+  color: white;
+}
+.ct-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(270px, 1fr);
+  gap: 17px;
+  align-items: start;
+}
+.ct .nx-box {
+  padding: clamp(20px, 2vw, 30px);
+  position: relative;
+}
+.ct .nx-box h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.ct .ct-stack {
+  display: grid;
+  gap: 14px;
+}
+.ct .ct-plan,
+.ct .ct-total {
+  border-color: var(--thin);
+  isolation: isolate;
+  background:
+    radial-gradient(
+      ellipse at 90% -20%,
+      color-mix(in srgb, var(--tone) 21%, transparent),
+      transparent 59%
+    ),
+    var(--panel);
+}
+.ct .ct-plan {
+  animation: nx-enter 0.32s ease-out;
+}
+.ct .ct-plan:before,
+.ct .ct-total:before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  mask-image: radial-gradient(ellipse at 90% -10%, #0007, transparent 66%);
+  background-image: radial-gradient(var(--tone) 0.75px, transparent 0.9px);
+  background-size: 13px 13px;
+}
+.nx .ct .ct-label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--tone);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.nx .ct-plan h3 {
+  font-size: clamp(23px, 2.4vw, 33px);
+  line-height: 1.19;
+  letter-spacing: -0.04em;
+  margin: 17px 0 12px;
+  text-wrap: balance;
+}
+.ct .ct-plan p {
+  font-size: 14px;
+  line-height: 1.7;
+}
+.ct .ct-plan ol {
+  display: grid;
+  gap: 15px;
+  margin: 23px 0;
+  padding: 0;
+  list-style: none;
+}
+.ct .ct-plan li {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  font-size: 14px;
+  line-height: 1.72;
+}
+.ct .ct-plan li b {
+  width: 25px;
+  height: 25px;
+  border-radius: 9px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--mix);
+  color: var(--tone);
+  font-size: 12px;
+}
+.ct .ct-measure,
+.ct .ct-highlight,
+.ct .ct-answer {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  background: #06051240;
+  padding: 17px;
+  border-radius: var(--btn);
+  border: 1px solid var(--rule);
+}
+.ct .ct-measure svg {
+  color: var(--tone);
+  margin-top: 3px;
+}
+.ct .ct-measure strong {
+  font-size: 13px;
+}
+.ct .ct-measure p {
+  font-size: 13px;
+  margin-top: 4px;
+}
+.ct .ct-highlight {
+  display: block;
+  margin-top: 12px;
+  color: var(--tone);
+  font-weight: 700;
+}
+.ct .ct-evidence > p,
+.ct .ct-ask > p,
+.ct .ct-source p,
+.ct .ct-proposal p,
+.ct .ct-input p,
+.ct .ct-answer p {
+  margin-top: 9px;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.ct .ct-source p {
+  color: var(--ink);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 10px 0;
+}
+.ct .ct-source,
+.ct .ct-evidence details {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--rule);
+}
+.ct .ct-evidence details .ct-source {
+  border: 0;
+  padding: 0;
+  margin-top: 12px;
+}
+.ct .ct-bar {
+  margin: 16px 0;
+  font-size: 13px;
+}
+.ct .ct-bar b {
+  font: 700 17px var(--head);
+}
+.ct .ct-bar + .ct-bar i {
+  opacity: 0.55;
+}
+.ct .ct-bar .nx-bar {
+  height: 6px;
+}
+.ct .ct-evidence .nx-btn {
+  margin-top: 18px;
+  white-space: normal;
+}
+.nx .ct .ct-shortcut {
+  background: var(--mix);
+  border: 1px solid var(--thin);
+  border-radius: var(--radius);
+  padding: 18px;
+  gap: 12px;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  color: var(--tone);
+  font-weight: 750;
+}
+.nx .ct-shortcut:hover {
+  transform: translateY(-2px);
+}
+.nx .ct-shortcut svg:last-child {
+  margin-left: auto;
+}
+.ct summary {
+  color: var(--quiet);
+  cursor: pointer;
+  font-size: 13px;
+  width: fit-content;
+}
+.ct .ct-method p {
+  margin-top: 9px;
+  font-size: 13px;
+  max-width: 74ch;
+}
+.ct .ct-pending {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 160px;
+  justify-content: center;
+  color: var(--tone);
+}
+.ct .ct-ask .ct-pills {
+  margin: 22px 0 16px;
+}
+.ct .ct-ask form {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.nx .ct :is(input, textarea, select) {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  font: 500 14px/1.55 var(--ui);
+  letter-spacing: 0;
+  background: var(--base);
+  border: 1px solid var(--rule);
+  border-radius: var(--btn);
+  color: white;
+  padding: 12px 15px;
+  resize: vertical;
+  text-overflow: ellipsis;
+}
+.nx .ct :is(input, textarea, select):focus {
+  border-color: var(--tone);
+  outline: none;
+}
+.ct .ct-ask .nx-primary {
+  min-width: 48px;
+}
+.ct .ct-answer {
+  display: block;
+  margin-top: 16px;
+}
+.ct .ct-input label {
+  display: grid;
+  gap: 8px;
+  color: #eaeaf6;
+  font-size: 13px;
+  font-weight: 700;
+}
+.nx .ct .ct-input .nx-row {
+  flex-wrap: wrap;
+}
+.ct .ct-input .ct-actions {
+  margin-top: 18px;
+  justify-content: flex-start;
+}
+.ct .ct-caption {
+  justify-content: flex-start;
+  color: var(--quiet);
+  font-size: 13px;
+}
+.ct .ct-caption b {
+  color: var(--tone);
+}
+.ct .ct-caption span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ct .ct-spectrum {
+  display: flex;
+  gap: 2px;
+  width: 100%;
+  height: 8px;
+  margin: 22px 0;
+  border-radius: 20px;
+  overflow: hidden;
+}
+.ct i.positive {
+  background: #58dbb1;
+}
+.ct i.neutral {
+  background: #aeaac8;
+}
+.ct i.negative {
+  background: #ff8096;
+}
+.ct .ct-tonegrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-bottom: 14px;
+}
+.nx .ct-tonegrid button {
+  padding: 10px 7px;
+  background: #ffffff06;
+  display: grid;
+  gap: 3px;
+  justify-items: center;
+  border: 1px solid var(--rule);
+  text-transform: capitalize;
+}
+.nx .ct-tonegrid button[aria-pressed='true'] {
+  border-color: var(--tone);
+}
+.ct .ct-tonegrid button i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 100%;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.ct .ct-tonegrid strong {
+  font: 700 22px var(--head);
+}
+.ct .ct-tonegrid small {
+  font-size: 11px;
+  text-transform: none;
+}
+.ct .ct-tone h4 {
+  margin-top: 20px;
+}
+.ct blockquote {
+  font-size: 13px;
+  line-height: 1.7;
+  background: #0002;
+  border-radius: 8px;
+  padding: 13px 15px;
+  display: flex;
+  gap: 10px;
+  margin: 13px 0;
+}
+.ct blockquote svg {
+  color: var(--tone);
+  flex: none;
+  margin-top: 2px;
+}
+.ct .ct-money {
+  align-items: stretch;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+}
+.ct .ct-money .ct-input {
+  display: grid;
+  gap: 17px;
+}
+.ct .ct-money .ct-input p {
+  margin-top: -9px;
+}
+.ct .ct-fieldrow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: end;
+}
+.ct .ct-total > strong {
+  display: block;
+  font: 700 clamp(30px, 3.6vw, 48px)/1.16 var(--head);
+  letter-spacing: -0.045em;
+  color: var(--tone);
+  margin: 23px 0 8px;
+}
+.ct .ct-total dl {
+  margin: 22px 0;
+}
+.ct .ct-total dl > div {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.ct .ct-total dl dt {
+  font-size: 13px;
+  color: var(--quiet);
+}
+.ct .ct-total dl dd {
+  font-weight: 750;
+  text-align: right;
+}
+.ct .ct-proposal .nx-row,
+.ct .ct-plan .nx-row {
+  flex-wrap: wrap;
+}
+.ct .ct-proposal p {
+  font-size: 14px;
+  max-width: 85ch;
+}
+.nx .nx-side nav button[aria-current] svg {
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--tone) 35%, transparent));
+}
+.nx .nx-side nav {
+  margin-bottom: 18px;
+}
+@media (min-width: 941px) and (max-width: 1100px) {
+  .nx-side nav button {
+    padding: 11px 9px;
+    gap: 8px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 1040px) {
+  .ct-two {
+    grid-template-columns: minmax(0, 1.25fr) minmax(240px, 1fr);
+  }
+}
+@media (max-width: 940px) {
+  .nx .nx-side nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 4px;
+    margin: 0;
+  }
+  .nx .nx-side nav button {
+    flex: auto;
+    padding: 8px 9px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 770px) {
+  .ct-two,
+  .ct .ct-money {
+    grid-template-columns: 100%;
+  }
+  .ct .ct-plan,
+  .ct .nx-box {
+    padding: 18px;
+  }
+  .ct .ct-tonegrid button {
+    font-size: 12px;
+  }
+  .ct .ct-tonegrid small {
+    font-size: 10px;
+  }
+  .nx .nx-side nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .nx .nx-side nav button {
+    padding: 8px 3px;
+    white-space: normal;
+    line-height: 1.3;
+    text-align: center;
+    font-size: 12px;
+  }
+  .nx .nx-side nav button svg {
+    display: none;
+  }
+  .nx .ct :is(input, textarea, select) {
+    font-size: 16px;
+  }
+}
+@media (max-width: 455px) {
+  .nx .ct {
+    gap: 14px;
+  }
+  .nx .ct .ct-pills button {
+    font-size: 11px;
+    padding: 6px 12px;
+    min-height: 32px;
+  }
+  .nx .ct-tabs button {
+    padding: 7px 12px;
+  }
+  .ct .ct-head {
+    gap: 14px;
+  }
+  .ct .ct-tonegrid strong {
+    font-size: 19px;
+  }
+  .ct .ct-tonegrid button i {
+    display: none;
+  }
+  .ct .ct-tonegrid small {
+    font-size: 10px;
+  }
+  .ct .ct-tonegrid button {
+    font-size: 11px;
+    padding: 9px 3px;
+  }
+  .nx .nx-side nav button {
+    font-size: 11px;
+  }
+  .ct .ct-fieldrow {
+    grid-template-columns: 100%;
+  }
+}

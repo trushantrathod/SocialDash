@@ -18,6 +18,17 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
+if __package__:
+    from .audience_ai import build_insights, analyze_sentiment
+    from . import networks, creator
+    from .ask import Question, answer
+    from .forecast import router as forecast_router
+else:
+    from audience_ai import build_insights, analyze_sentiment
+    import networks, creator
+    from ask import Question, answer
+    from forecast import router as forecast_router
+
 BASE_DIR = Path(__file__).resolve().parent
 # Host environment takes precedence over the backend and project .env files.
 load_dotenv(BASE_DIR / ".env")
@@ -25,11 +36,14 @@ load_dotenv(BASE_DIR.parent / ".env")
 
 KEY = os.getenv("YOUTUBE_API_KEY", "").strip()
 log = logging.getLogger("uvicorn.error")
-app = FastAPI(title="SocialDash", version="2.2")
+app = FastAPI(title="SocialDash", version="3.0")
+app.include_router(forecast_router)
+app.include_router(networks.router)
+app.include_router(creator.router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()],
-    allow_methods=["GET"],
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
@@ -290,26 +304,6 @@ def get_history(channel_id: str):
         return []
 
 
-def analyze_sentiment(comments):
-    if not comments:
-        return None
-    try:
-        from textblob import TextBlob
-
-        scores = [TextBlob(c["text"]).sentiment.polarity for c in comments]
-        counts = {"positive": 0, "neutral": 0, "negative": 0}
-        for comment, score in zip(comments, scores):
-            label = "positive" if score > 0.1 else "negative" if score < -0.1 else "neutral"
-            counts[label] += 1
-            comment["tone"] = label
-        percentages = {k: round(n * 100 / len(scores)) for k, n in counts.items()}
-        percentages[max(counts, key=counts.get)] += 100 - sum(percentages.values())
-        return {"distribution": percentages, "counts": counts, "score": round(sum(scores) / len(scores), 2)}
-    except Exception as exc:
-        log.warning("TextBlob unavailable (%s). Retaining video results.", type(exc).__name__)
-        return None
-
-
 def top_words(comments):
     ignored = set("video videos really about there would could should please watch youtube channel https".split())
     words = Counter()
@@ -409,6 +403,11 @@ def audience(uploads_id, cache_window):
                     "publishedAt": info.get("publishedAt") or "",
                 })
         sentiment = analyze_sentiment(comments)
+        try:
+            result["insights"] = build_insights(comments)
+        except Exception as exc:
+            log.warning("Topic analysis unavailable (%s).", type(exc).__name__)
+            result["insights"] = None
         comments.sort(key=lambda c: (c["likes"], c["replies"], c["publishedAt"]), reverse=True)
         for group in result["topComments"]:
             result["topComments"][group] = [
@@ -430,8 +429,46 @@ def run_nlp_pipeline(uploads_id: str):
     return audience(uploads_id, int(monotonic() // 600))
 
 
+@app.get("/api/resolve/{handle}")
+def resolve_youtube(handle: str):
+    name = handle.strip().removeprefix("@")
+    if not 1 <= len(name) <= 100 or re.search(r"[\s/@?#:]", name):
+        raise HTTPException(422, "Enter a YouTube handle or username.")
+    return lookup_channel(name, int(monotonic() // 300))
+
+
+@lru_cache(maxsize=256)
+def lookup_channel(name, window):
+    with youtube() as yt:
+        for field in ("forHandle", "forUsername"):
+            items = yt.channels().list(part="id", **{field: name}).execute().get("items", [])
+            if items:
+                validate_channel(items[0]["id"])
+                return {"id": items[0]["id"]}
+    raise HTTPException(404, "Channel not found.")
+
+
+
+@app.get("/api/platforms")
+def platforms():
+    return {"youtube": bool(KEY), "instagram": False, "facebook": False, "kick": networks.kick_ready(),
+            "twitch": networks.twitch_ready(), "bluesky": True, "mastodon": True}
+
+
+@app.post("/api/ai/ask")
+def ask(body: Question):
+    return answer(body.question, run_nlp_pipeline(body.uploads))
+
+
+# The image can serve the built React site and API from a single web origin.
+web = BASE_DIR.parent / "frontend" / "dist"
+if (web / "index.html").is_file():
+    from fastapi.staticfiles import StaticFiles
+    app.mount("/", StaticFiles(directory=web, html=True), name="web")
+
+
 if __name__ == "__main__":
     # Local default for Vite. Hosted deployments can supply HOST and PORT.
     port = int(os.getenv("PORT", "8000"))
     host = os.getenv("HOST") or ("0.0.0.0" if os.getenv("PORT") else "127.0.0.1")
-    uvicorn.run(app, host=host, port=port)
+    uvicorn.run(app, host=host, port=port, access_log=False)

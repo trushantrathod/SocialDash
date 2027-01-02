@@ -1,3 +1,4 @@
+import AudienceInsights from './ai/AudienceInsights';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Line, Bar, Doughnut } from 'react-chartjs-2';
 import 'chart.js/auto';
@@ -23,7 +24,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 
-const API_URL = import.meta.env.VITE_API_URL?.trim();
+const API_URL = import.meta.env.VITE_API_URL?.trim() || window.location.origin;
 const motionOff = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const num = (n) => (n == null ? '—' : Number(n).toLocaleString('en-US'));
 const compact = (n) =>
@@ -34,9 +35,7 @@ const money = (n) => '$' + num(Math.round(n));
 const date = (d) =>
   d ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
 const clock = (d) =>
-  d
-    ? new Date(d).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-    : '';
+  d ? new Date(d).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
 const signed = (n) => (n > 0 ? '+' : '') + num(n);
 
 function Count({ value, format = num }) {
@@ -79,10 +78,7 @@ function Odometer({ value }) {
       {chars.map((ch, idx) =>
         /\d/.test(ch) ? (
           <span className="sd-odo-col" key={chars.length - idx} aria-hidden="true">
-            <span
-              className="sd-odo-strip"
-              style={{ transform: `translateY(-${Number(ch) * 10}%)` }}
-            >
+            <span className="sd-odo-strip" style={{ transform: `translateY(-${Number(ch) * 10}%)` }}>
               {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => (
                 <span className="sd-odo-digit" key={d}>
                   {d}
@@ -105,39 +101,12 @@ function toValidCount(val) {
   return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
 }
 
-async function fetchLiveProvider(provider, channelId, signal) {
+async function fetchLiveProvider(channelId, signal) {
   const id = encodeURIComponent(channelId);
-  if (provider === 'socialcounts') {
-    const res = await fetch(`https://api.socialcounts.org/youtube-live-subscriber-count/${id}`, {
-      signal,
-    });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const data = await res.json();
-    const count = toValidCount(data?.est_sub ?? data?.API_sub);
-    if (!count) throw new Error('empty');
-    return { count, estimated: Boolean(toValidCount(data?.est_sub)), source: 'socialcounts' };
-  }
-  if (provider === 'mixerno') {
-    const res = await fetch(`https://mixerno.space/api/youtube-channel-counter/user/${id}`, {
-      signal,
-    });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const data = await res.json();
-    const counts = Array.isArray(data?.counts) ? data.counts : [];
-    const subItem = counts.find((c) => c?.value === 'subscribers') || counts[0];
-    const count = toValidCount(subItem?.count);
-    if (!count) throw new Error('empty');
-    return { count, estimated: true, source: 'mixerno' };
-  }
-  if (provider === 'backend' && API_URL) {
-    const res = await fetch(`${API_URL.replace(/\/$/, '')}/api/live/${id}`, { signal });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const data = await res.json();
-    const count = toValidCount(data?.subscribers);
-    if (!count) throw new Error('empty');
-    return { count, estimated: Boolean(data?.estimated), source: data?.source || 'backend' };
-  }
-  throw new Error('unavailable');
+  const res = await fetch(`${API_URL.replace(/\/$/, '')}/api/live/${id}`, { signal });
+  if (!res.ok) return null;
+  const data = await res.json();
+  return { count: toValidCount(data?.subscribers), estimated: Boolean(data?.estimated) };
 }
 
 function useLiveSubscribers(channelId, fallbackCount, disabled) {
@@ -150,7 +119,6 @@ function useLiveSubscribers(channelId, fallbackCount, disabled) {
   });
   const prevRef = useRef(null);
   const startRef = useRef(null);
-  const preferredRef = useRef('socialcounts');
 
   useEffect(() => {
     prevRef.current = null;
@@ -172,30 +140,19 @@ function useLiveSubscribers(channelId, fallbackCount, disabled) {
 
     async function poll() {
       if (!active || document.hidden) return;
+      controller?.abort();
       controller = new AbortController();
-      const order = [
-        preferredRef.current,
-        ...['socialcounts', 'mixerno', 'backend'].filter((p) => p !== preferredRef.current),
-      ];
-
-      let result = null;
-      for (const provider of order) {
-        if (!active) return;
-        try {
-          const timeout = AbortSignal.timeout(5000);
-          result = await fetchLiveProvider(
-            provider,
-            channelId,
-            AbortSignal.any([controller.signal, timeout]),
-          );
-          preferredRef.current = provider;
-          break;
-        } catch {
-          // Try next provider
-        }
+      const current = controller;
+      let result;
+      try {
+        result = await fetchLiveProvider(
+          channelId,
+          AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
+        );
+      } catch {
+        // Keep the public count when both server-side estimators are unavailable.
       }
-
-      if (!active) return;
+      if (!active || current.signal.aborted) return;
 
       if (result?.count != null) {
         const next = result.count;
@@ -490,19 +447,14 @@ function Trend({ history }) {
             fill: true,
             pointRadius: values.length > 8 ? 2 : 3,
             pointHoverRadius: 5,
-            pointBackgroundColor: '#c7b9ff',
+            pointBackgroundColor: '#ffa0a8',
             borderWidth: 2.5,
-            borderColor: '#ab94ff',
+            borderColor: '#ff586c',
             backgroundColor: ({ chart }) => {
               if (!chart.chartArea) return 'transparent';
-              const g = chart.ctx.createLinearGradient(
-                0,
-                chart.chartArea.top,
-                0,
-                chart.chartArea.bottom,
-              );
-              g.addColorStop(0, '#936aff60');
-              g.addColorStop(1, '#936aff00');
+              const g = chart.ctx.createLinearGradient(0, chart.chartArea.top, 0, chart.chartArea.bottom);
+              g.addColorStop(0, '#ff364c60');
+              g.addColorStop(1, '#ff364c00');
               return g;
             },
           },
@@ -558,7 +510,7 @@ function Trend({ history }) {
           <p>
             {rows.length
               ? 'The charts will appear when the public subscriber count changes.'
-              : 'History needs Firestore and a visible subscriber count.'}
+              : 'Subscriber history isn’t available for this channel yet.'}
           </p>
         </section>
       ) : (
@@ -621,14 +573,7 @@ function Trend({ history }) {
 function Overview({ stats, history, goal, open, liveSubs, isEstimated }) {
   const subsValue = stats.subscribers == null ? null : (liveSubs ?? stats.subscribers);
   const metrics = [
-    [
-      Users,
-      'Subscribers',
-      subsValue,
-      isEstimated ? 'Live estimate' : 'Public count',
-      '#b8a3ff',
-      true,
-    ],
+    [Users, 'Subscribers', subsValue, isEstimated ? 'Live estimate' : 'Public count', '#ff7180', true],
     [Eye, 'Channel views', stats.views, 'All uploads', '#7fcaff', false],
     [Video, 'Videos', stats.videos, 'Published uploads', '#ffacd8', false],
     [
@@ -677,7 +622,15 @@ function Overview({ stats, history, goal, open, liveSubs, isEstimated }) {
       <div className="sd-row sd-links">
         <button onClick={() => open('nlp')}>
           <MessagesSquare size={17} />
-          Explore audience feedback <ArrowRight size={16} />
+          Find video ideas <ArrowRight size={16} />
+        </button>
+        <button onClick={() => open('uploads')}>
+          <Video size={17} />
+          Latest upload <ArrowRight size={16} />
+        </button>
+        <button onClick={() => open('feedback')}>
+          <MessageCircle size={17} />
+          Comment analysis <ArrowRight size={16} />
         </button>
         <button onClick={() => open('revenue')}>
           <Calculator size={17} />
@@ -961,7 +914,7 @@ function Feedback({ data }) {
               {!data.total_analyzed
                 ? empty
                 : !data.topComments
-                  ? 'Update the backend to see comment rankings.'
+                  ? 'Comment rankings are temporarily unavailable.'
                   : 'No ' + filter + ' comments in this sample.'}
             </p>
           )}
@@ -971,10 +924,35 @@ function Feedback({ data }) {
   );
 }
 
-function Audience({ data }) {
+function Audience({ data, tab, open }) {
+  if (tab === 'nlp')
+    return <AudienceInsights key={'insights-' + data.latest?.id} data={data} api={API_URL} open={open} />;
+  if (tab === 'uploads')
+    return (
+      <>
+        <div className="yt-section">
+          <div>
+            <h2>Latest upload</h2>
+            <p>Compare your newest video with your most watched uploads.</p>
+          </div>
+          <button onClick={() => open('feedback')}>
+            Analyze comments <ArrowRight size={15} />
+          </button>
+        </div>
+        <Videos data={data} />
+      </>
+    );
   return (
     <>
-      <Videos data={data} />
+      <div className="yt-section">
+        <div>
+          <h2>Comment analysis</h2>
+          <p>{data.latest?.title || 'Your latest upload'}</p>
+        </div>
+        <button onClick={() => open('nlp')}>
+          Find video ideas <ArrowRight size={15} />
+        </button>
+      </div>
       <Feedback key={data.latest?.id} data={data} />
       <p className="sd-foot">
         Ranked by likes within up to 100 relevant top-level comments on the latest upload. Ties use
@@ -1107,7 +1085,7 @@ export default function CreatorStudio({
             : problem
               ? 'Sync interrupted'
               : live.estimated
-                ? `Official API: ${num(stats?.subscribers)} · Live 2.5s`
+                ? `YouTube count · ${num(stats?.subscribers)} · Live 2.5s`
                 : 'Every 60s'}{' '}
           {live.updatedAt
             ? '· ' + clock(live.updatedAt)
@@ -1153,9 +1131,9 @@ export default function CreatorStudio({
             />
           )}
           {stats &&
-            tab === 'nlp' &&
+            ['nlp', 'uploads', 'feedback'].includes(tab) &&
             (data ? (
-              <Audience data={data} />
+              <Audience data={data} tab={tab} open={open} />
             ) : analysisError ? (
               <div className="studio-note" role="alert">
                 {analysisError} <button onClick={retry}>Retry</button>
@@ -1172,9 +1150,8 @@ export default function CreatorStudio({
           {stats && tab === 'revenue' && <Pricing stats={stats} cpm={cpm} setCpm={setCpm} />}
           {stats && tab === 'dashboard' && (
             <p className="sd-foot">
-              YouTube rounds official public counts to three significant figures. Live ticks use
-              real-time third-party estimates anchored to YouTube’s public count. Goals are saved on
-              this device.
+              YouTube rounds official public counts to three significant figures. Live ticks use real-time
+              third-party estimates anchored to YouTube’s public count. Goals are saved on this device.
             </p>
           )}
         </div>

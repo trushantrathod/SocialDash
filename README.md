@@ -1,146 +1,84 @@
 # SocialDash
 
-**A YouTube analytics dashboard for tracking channel growth, exploring audience feedback, and estimating sponsorship value.**
+React, Vite and FastAPI dashboards for YouTube, Twitch, Bluesky, Mastodon and Kick. Facebook and Instagram appear as disabled future platforms. No Meta login routes are registered. Creators enter a public handle. Private credentials stay with the site operator.
 
-[Live demo](https://socialdash-app.netlify.app/) · [How the data works](#how-the-data-works) · [Local setup](#local-setup) · [API](#api)
+## Upgrade from SocialDash Insights
 
-SocialDash brings public YouTube statistics and recent comments into one workspace. Enter a channel ID to see how the channel is growing, what viewers are discussing, and how an upcoming sponsorship might be priced.
+If you have **SocialDash-Insights.zip**, back up any local edits, then extract **SocialDash-Final-Changes.zip** into the folder that contains `frontend` and `backend`. Allow matching files to be replaced. Keep your root `.env` and restart the frontend. The backend, environment settings and dependencies are unchanged.
 
-## Explore the dashboard
+For any other version, extract **SocialDash-Final.zip** to a fresh folder, copy your existing `.env` into the project root beside `.env.example`, and follow the steps below. Neither ZIP includes credentials. The creator tools use the web service and need no additional AI key.
 
-| View | What you can do |
-| --- | --- |
-| Channel overview | Check public subscribers, total views, and video count. Follow changes on a history chart. |
-| Milestones | Set a subscriber target and track progress toward it. |
-| Audience AI | Explore recent uploads, filter comments by sentiment, and identify recurring words in the latest video's comments. |
-| Monetization | Adjust the rate per 1,000 views to see how it changes the estimated value of a sponsored video. |
+## Preview the AI features
 
-**Try it out.** Open the [demo](https://socialdash-app.netlify.app/), create an account, select YouTube, and paste a 24-character channel ID starting with `UC`. The ID is different from an `@handle` or a channel URL. Open **Audience AI** to load comment analysis.
+Select **How AI works** in the landing page menu. With Firebase enabled, sign out and select **Back to website** if the sign-in form is open. In public mode, the same button is on the platform picker. Pick a feature to see the method, what it helps you decide and a short example. The tour uses fixed samples, so it works before connecting a channel. Open a dashboard for analysis of your own content.
 
-## How the data works
+## How to use the creator tools
 
-### Channel updates
+- **Audience AI** suggests one experiment at a time. Pick a goal, check the source and copy the steps. For a post or a video, compare its results with the typical result for that account. For a live stream, leave the tracker running and choose **Update analysis** after at least nine uninterrupted readings. A high point tells you when to check your recording. It cannot identify what made viewers join.
+- **Latest upload** opens a separate YouTube page with the latest video and most watched videos. **Comment analysis** shows the YouTube sentiment breakdown and top comments. Both buttons sit below **Audience AI**.
+- **Comment analysis** on Bluesky and Mastodon can read public replies to a selected post. On Twitch and Kick, paste a chat sample or try the example. Remove names and personal details and use only messages you have permission to analyze. The service processes the sample in memory. English sentiment is approximate, especially for sarcasm. A repeated topic or audience question can become a new idea.
+- **Monetization** lets you plan a sponsorship quote. Use your own rates and costs. On the four new dashboards you can quote in USD or INR, by placement or by estimated views. Follower counts and concurrent viewers do not tell you how many views a sponsor will receive. The calculations are estimates, separate from actual account earnings.
 
-The [React dashboard](frontend/src/App.jsx) requests channel data from [FastAPI](backend/main.py) on a one-minute schedule while active. The backend reads public statistics from the YouTube Data API v3 and caches channel requests in 15-second windows. YouTube controls when its public counts change.
+## Local test on Windows
 
-SocialDash saves a snapshot when the public subscriber count changes. The history endpoint returns up to 15 recent snapshots in chronological order. A new channel may have only one point until its public count changes. Hidden subscriber counts are skipped.
+Start both terminals in the project root. Use Python 3.12 and Node.js 22.12 or newer. With an existing Python virtual environment, activate it and use its Python instead of creating another one.
 
-### Audience analysis
+For a local split setup use these values in the private root .env alongside your existing settings. Leave VITE_API_URL blank for a combined production build.
 
-Opening Audience AI triggers a separate request using the channel's uploads playlist ID. The backend uses TextBlob polarity to group comments by tone and counts frequent words. It caches analysis in ten-minute windows. Comments can be disabled or unavailable, and short comments, sarcasm, or mixed languages can affect the labels.
-
-### Sponsorship estimates
-
-The calculator uses average views per video and a user-selected rate per 1,000 views. For example, **50,000 average views × $20 per 1,000 views = $1,000** per sponsored video. This is a planning estimate. Actual revenue and private YouTube Studio metrics are outside the scope of the public API data used here.
-
-## Technology
-
-| Layer | Tools and responsibilities |
-| --- | --- |
-| Frontend | React, Vite, Chart.js, and react-chartjs-2 for the dashboard and charts |
-| Backend | Python and FastAPI for channel lookup, caching, history, and comment analysis |
-| Authentication | Firebase Authentication for registration, sign-in, and password resets |
-| Storage | Cloud Firestore for the user's selected channel and subscriber history |
-| Data sources | YouTube Data API v3 for public statistics, uploads, and comments. SocialCounts and Mixerno supply estimates to a separate live-count endpoint. |
-
-### Firestore structure
-
-| Document path | Stored data |
-| --- | --- |
-| `users/{uid}/profile/youtube` | The signed-in user's YouTube workspace configuration |
-| `youtube_stats/{channelId}/history/{snapshotId}` | A public subscriber count and its timestamp |
-
-The browser reads and writes the user's profile through the Firebase web SDK. FastAPI uses the Admin SDK for history. If the backend has no Firebase credentials, channel lookup can still work, but the history endpoint returns an empty list.
-
-## Local setup
-
-Use Python 3.11, Node.js 22.12+ with npm, a Firebase project, and a Google Cloud API key with YouTube Data API v3 enabled.
-
-```bash
-git clone https://github.com/trushantrathod/SocialDash.git
-cd SocialDash
-```
-
-### 1. Configure Firebase
-
-Register a Firebase web app, enable Email/Password authentication, and create a Firestore database. Restrict profile access to the corresponding signed-in user. For a fresh project, the following rules cover the YouTube profile path. The Admin SDK manages history on the server.
-
-```text
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /users/{uid}/profile/youtube {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
-    }
-  }
-}
-```
-
-### 2. Configure the API
-
-Create `backend/.env`. Set the credentials path to a service account JSON file stored outside the repository. On Windows, forward slashes work in paths such as `C:/keys/socialdash.json`.
-
-```dotenv
-YOUTUBE_API_KEY=
-CORS_ORIGINS=http://localhost:5173
-GOOGLE_APPLICATION_CREDENTIALS=/absolute/path/to/socialdash.json
-```
-
-For a hosted backend, you can supply the service account as single-line JSON in `FIREBASE_SERVICE_ACCOUNT_JSON` instead of a file path. Keep the YouTube key and Admin credentials on the server and out of Git.
-
-### 3. Configure the frontend
-
-Create `frontend/.env` and copy the web app values from your Firebase project settings. The API URL should end at the port because the client appends `/api` itself.
-
-```dotenv
+~~~dotenv
 VITE_API_URL=http://127.0.0.1:8000
-VITE_FIREBASE_API_KEY=
-VITE_FIREBASE_AUTH_DOMAIN=
-VITE_FIREBASE_PROJECT_ID=
-VITE_FIREBASE_STORAGE_BUCKET=
-VITE_FIREBASE_MESSAGING_SENDER_ID=
-VITE_FIREBASE_APP_ID=
-VITE_FIREBASE_MEASUREMENT_ID=
-```
+CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+~~~
 
-### 4. Start both services
+**Terminal 1** runs the web service.
 
-Open two terminals at the repository root.
+~~~powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+.\.venv\Scripts\python.exe backend\main.py
+~~~
 
-**Terminal 1 — FastAPI**
+**Terminal 2** opens the React app.
 
-```bash
-cd backend
-python -m venv .venv
-# Windows PowerShell
-./.venv/Scripts/Activate.ps1
-# macOS or Linux users should run source .venv/bin/activate instead
-python -m pip install -r requirements.txt
-python main.py
-```
-
-Open [the health endpoint](http://127.0.0.1:8000/health). Check that `youtube_key_configured` and `firebase` are both true for a setup with history enabled. A configured key still needs access to the YouTube API.
-
-**Terminal 2 — React**
-
-```bash
+~~~powershell
 cd frontend
-npm install
+npm ci
 npm run dev
-```
+~~~
 
-Open [SocialDash locally](http://localhost:5173). Sign in and connect a channel. Reload the page to confirm that Firestore restores the workspace.
+Open [localhost:5173](http://localhost:5173). If Vite chooses a different port, use the printed URL and update CORS_ORIGINS accordingly. Your configured Firebase project controls login. Without a Firebase web configuration, public mode opens the platform picker.
 
-## API
+## Things to try
 
-| Method | Path | Result |
+| Platform | Example | What to check |
 | --- | --- | --- |
-| GET | `/health` | API status and configuration flags |
-| GET | `/api/youtube/{channel_id}` | Channel details, statistics, and the `uploads_id` used for analysis |
-| GET | `/api/history/{channel_id}` | Up to 15 saved subscriber counts with timestamps |
-| GET | `/api/nlp/{uploads_id}` | Uploads, comment sentiment, and frequently used words |
-| GET | `/api/live/{channel_id}` | A separate subscriber estimate with source information |
+| YouTube | @YouTube | Open Audience AI and Video ideas on a channel with public comments. Pick a topic, read its source comment, then copy the plan. |
+| Twitch | twitchdev | Check the follower total even when offline. Open Live tracker, pause and resume it, then use the expand button for focus mode. |
+| Bluesky | bsky.app | Choose Replies in Audience AI, then select a post in Comment analysis to examine its public replies. |
+| Mastodon | @Mastodon@mastodon.social | Compare favourites and boosts. Turn a repeated question in Comment analysis into a post idea. |
+| Kick | xqc | After enabling Kick, watch a live stream in the tracker. Update Audience AI and review the highlighted interval if one is found. |
 
-## Author
+Goals and saved handles for the four new dashboards are local to this browser and profile. Live counts are requested about every ten seconds while the page is visible. Network and provider delays can increase the interval. Live charts keep up to 180 readings in memory. Session peaks and follower changes start when the dashboard opens. A dash means a count was unavailable. Charts never invent missing history.
 
-**[Trushant Rathod](https://github.com/trushantrathod)** · Computer Engineering, University of Mumbai
+See [owner setup and hosting](SocialDash-API-Setup.md) for optional keys, Firebase, the combined Docker image, Netlify and Render.
+
+## Code map
+
+| Path | Role |
+| --- | --- |
+| frontend/src/App.jsx | Sign-in, YouTube channel selection and workspace navigation |
+| frontend/src/ai/AIExplainer.jsx and explainer.css | Interactive examples for comment topics, tone, stream highlights and first-week views |
+| frontend/src/Social.jsx, AnalyticsSky.jsx and hub.css | Platform cards, animated chart artwork and handle search |
+| frontend/src/StudioReport.jsx | Counters, charts, goals, live tracker and content lists |
+| frontend/src/networks.css | Platform fonts, colours, responsive layout and reduced motion |
+| frontend/src/useStream.js | Visibility-aware polling, session changes and bounded history |
+| frontend/src/StudioExtras.jsx and frontend/src/ai | YouTube dashboard, video ideas and optional estimates |
+| frontend/src/ai/Coach.jsx, FeedbackLab.jsx and DealPlanner.jsx | Next steps, chat or reply analysis and sponsorship quotes |
+| backend/creator.py | Performance comparisons, viewer segments, public reply sampling and feedback analysis |
+| backend/networks.py | Public profile adapters, app tokens and Twitch count route |
+| backend/main.py | YouTube handle resolution, existing channel data and history |
+| backend/ask.py, backend/audience_ai.py and backend/forecast.py | Comment matching, video plans and first-week estimates |
+
+## Verification
+
+In backend install requirements-test.txt and run **python -m unittest discover -s tests -v**. In frontend use **npm ci** and **npm run build**. The automated provider tests use test responses. Verify any new credentials with an actual lookup on your staging host.
